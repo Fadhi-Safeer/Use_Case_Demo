@@ -52,6 +52,9 @@ async def start_live(data: dict):
     if interval not in (2.0, 3.0, 5.0):
         interval = float(cfg("frame_interval"))
 
+    alert_enabled = bool(data.get("alert_enabled", True))
+    alert_on_yes  = bool(data.get("alert_on_yes", True))
+
     if state.live_mode_running:
         return JSONResponse({"error": "Live mode already running"}, status_code=409)
 
@@ -67,7 +70,8 @@ async def start_live(data: dict):
 
     session.inference_queue = asyncio.Queue()
     session.producer_task   = asyncio.create_task(
-        _producer(session.inference_queue, session_id, use_case, prompt, system_prompt, interval)
+        _producer(session.inference_queue, session_id, use_case, prompt, system_prompt, interval,
+                  alert_enabled=alert_enabled, alert_on_yes=alert_on_yes)
     )
     session.consumer_task   = asyncio.create_task(
         _consumer(session.inference_queue)

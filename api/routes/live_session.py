@@ -23,6 +23,8 @@ class CaptureItem:
     use_case:      str
     prompt:        str
     system_prompt: str
+    alert_enabled: bool = True    # whether alerts fire at all
+    alert_on_yes:  bool = True    # True = "Yes" triggers alert; False = "No" triggers alert
 
 # Warning tiers (depth threshold, log level, message)
 _WARN_TIERS = [
@@ -105,7 +107,8 @@ def _on_inference_stuck(depth: int, idle_seconds: float):
 # ── Producer coroutine ────────────────────────────────────────────────────────
 
 async def _producer(queue: asyncio.Queue, session_id: str, use_case: str,
-                    prompt: str, system_prompt: str, interval: float):
+                    prompt: str, system_prompt: str, interval: float,
+                    alert_enabled: bool = True, alert_on_yes: bool = True):
     seq = 0
     next_capture = time.monotonic()
 
@@ -132,6 +135,8 @@ async def _producer(queue: asyncio.Queue, session_id: str, use_case: str,
                 use_case=use_case,
                 prompt=prompt,
                 system_prompt=system_prompt,
+                alert_enabled=alert_enabled,
+                alert_on_yes=alert_on_yes,
             )
             queue.put_nowait(item)
             _insert_history_entry(item)
@@ -192,8 +197,8 @@ async def _consumer(queue: asyncio.Queue):
                 _record_latency(latency_ms)
 
                 yes_response = result.strip().lower().startswith("yes")
-                is_threat    = (not yes_response) if item.use_case == "gear" else yes_response
-                alert_fired  = state.alert_manager.update(is_threat)
+                is_threat    = yes_response if item.alert_on_yes else (not yes_response)
+                alert_fired  = state.alert_manager.update(is_threat) if item.alert_enabled else False
 
                 if entry:
                     entry.update({

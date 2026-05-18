@@ -173,6 +173,23 @@
             <span class="preview-edit-link" onclick="switchTab('settings')">Edit in Settings ↗</span>
           </div>
 
+          <div class="alert-controls">
+            <div class="alert-row">
+              <span class="alert-label"><i data-lucide="bell"></i> Alert</span>
+              <label class="alert-toggle">
+                <input type="checkbox" id="alert-enabled-gear" checked>
+                <span class="alert-track"><span class="alert-thumb"></span></span>
+              </label>
+            </div>
+            <div class="alert-row" id="alert-trigger-row-gear">
+              <span class="alert-label">Trigger on</span>
+              <select class="alert-select" id="alert-on-gear">
+                <option value="no" selected>No response (missing gear)</option>
+                <option value="yes">Yes response</option>
+              </select>
+            </div>
+          </div>
+
           <div class="cam-status-line">
             <div class="status-dot cam-err" id="cam-dot-gear"></div>
             <span id="cam-text-gear">Checking camera…</span>
@@ -251,6 +268,23 @@
             <span class="preview-edit-link" onclick="switchTab('settings')">Edit in Settings ↗</span>
           </div>
 
+          <div class="alert-controls">
+            <div class="alert-row">
+              <span class="alert-label"><i data-lucide="bell"></i> Alert</span>
+              <label class="alert-toggle">
+                <input type="checkbox" id="alert-enabled-weapon" checked>
+                <span class="alert-track"><span class="alert-thumb"></span></span>
+              </label>
+            </div>
+            <div class="alert-row" id="alert-trigger-row-weapon">
+              <span class="alert-label">Trigger on</span>
+              <select class="alert-select" id="alert-on-weapon">
+                <option value="yes" selected>Yes response (weapon detected)</option>
+                <option value="no">No response</option>
+              </select>
+            </div>
+          </div>
+
           <div class="cam-status-line">
             <div class="status-dot cam-err" id="cam-dot-weapon"></div>
             <span id="cam-text-weapon">Checking camera…</span>
@@ -325,6 +359,23 @@
           <textarea class="prompt-textarea" id="custom-prompt-input"
             placeholder="What should the model look for? (Yes/No questions work best for coloured results)"></textarea>
           <button id="improve-prompt-btn" type="button">Improve</button>
+
+          <div class="alert-controls">
+            <div class="alert-row">
+              <span class="alert-label"><i data-lucide="bell"></i> Alert</span>
+              <label class="alert-toggle">
+                <input type="checkbox" id="alert-enabled-custom">
+                <span class="alert-track"><span class="alert-thumb"></span></span>
+              </label>
+            </div>
+            <div class="alert-row" id="alert-trigger-row-custom">
+              <span class="alert-label">Trigger on</span>
+              <select class="alert-select" id="alert-on-custom">
+                <option value="yes" selected>Yes response</option>
+                <option value="no">No response</option>
+              </select>
+            </div>
+          </div>
 
           <div class="cam-status-line">
             <div class="status-dot cam-err" id="cam-dot-custom"></div>

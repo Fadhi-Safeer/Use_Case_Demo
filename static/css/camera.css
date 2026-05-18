@@ -98,3 +98,23 @@
 /* ── Alert card flash ──────────────────────────────────────── */
 .alert-fired { border: 2px solid red; animation: flashborder 1s 3; }
 @keyframes flashborder { 0%,100%{border-color:red} 50%{border-color:transparent} }
+
+/* ── Settings page background ─────────────────────────────── */
+#tab-settings {
+  background: url('/static/images/home_page.png') center/cover no-repeat;
+  position: relative;
+}
+
+#tab-settings::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 10, 16, 0.72);
+  z-index: 0;
+  pointer-events: none;
+}
+
+#tab-settings > * {
+  position: relative;
+  z-index: 1;
+}

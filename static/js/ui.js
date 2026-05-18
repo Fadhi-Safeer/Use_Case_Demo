@@ -151,10 +151,12 @@ async function doStart(useCase) {
     }
   }
 
-  const interval = parseFloat(document.getElementById('s-interval').value || '3');
+  const interval     = parseFloat(document.getElementById('s-interval').value || '3');
+  const alertEnabled = document.getElementById(`alert-enabled-${useCase}`).checked;
+  const alertOnYes   = document.getElementById(`alert-on-${useCase}`).value === 'yes';
 
   try {
-    const data = await startLive(useCase, userPrompt, interval);
+    const data = await startLive(useCase, userPrompt, interval, alertEnabled, alertOnYes);
     if (data.error) {
       alert(data.error);
       btn.disabled = false;
@@ -395,6 +397,17 @@ function init() {
   // Settings page
   document.getElementById('settings-save-btn').addEventListener('click', saveSettings);
   document.getElementById('settings-reset-btn').addEventListener('click', resetSettings);
+
+  // Alert toggle → show/hide trigger row
+  ['gear', 'weapon', 'custom'].forEach(uc => {
+    const toggle = document.getElementById(`alert-enabled-${uc}`);
+    const row    = document.getElementById(`alert-trigger-row-${uc}`);
+    if (toggle && row) {
+      const sync = () => row.style.display = toggle.checked ? '' : 'none';
+      sync();
+      toggle.addEventListener('change', sync);
+    }
+  });
 
   // Stop on page unload
   window.addEventListener('beforeunload', () => {
