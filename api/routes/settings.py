@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from api.runtime import cfg, update_cfg
-from api.camera import CAMERA_DEVICE
+from api.camera import RTSP_URL
 
 router = APIRouter()
 
@@ -41,7 +41,7 @@ def _current_settings():
         "weapon_system_prompt":  cfg("weapon_system_prompt"),
         "weapon_user_prompt":    cfg("weapon_user_prompt"),
         "custom_system_prompt":  cfg("custom_system_prompt"),
-        "camera_device":         CAMERA_DEVICE,
+        "camera_device":         RTSP_URL,
         "display_max_width":     cfg("display_max_width"),
         "display_jpeg_quality":  cfg("display_jpeg_quality"),
         "display_fps_cap":       cfg("display_fps_cap"),

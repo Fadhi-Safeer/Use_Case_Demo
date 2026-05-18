@@ -15,6 +15,8 @@ latest_frame: bytes = None
 latest_frame_display: bytes = None
 _last_display_encode_ts: float = 0.0
 frame_lock = threading.Lock()
+viewer_count: int = 0
+viewer_lock = threading.Lock()
 
 history: list = []
 

@@ -33,10 +33,10 @@ _settings = {
     "model":                    "qwen3-vl:2b-cli",
     "num_predict":              512,
     "max_image_size":           320,
-    "frame_interval":           3.0,
+    "frame_interval":           2.0,
     "job_timeout_seconds":      120,
     "frame_timeout_seconds":    30,
-    "max_queue_size":           50,
+    "max_queue_size":           2,
     "show_duplicate_results":   False,   # if True, a card is added every cycle even if result text unchanged
     # Per-use-case prompts
     "gear_system_prompt":       _GEAR_SYSTEM,
@@ -46,7 +46,7 @@ _settings = {
     "custom_system_prompt":     _CUSTOM_SYSTEM,
     # Display feed (dimming) — no resize by default; user opts in via Settings
     "display_max_width":        640,
-    "display_jpeg_quality":     30,
+    "display_jpeg_quality":     65,
     "display_fps_cap":          25,
 }
 

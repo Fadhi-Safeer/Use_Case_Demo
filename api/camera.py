@@ -1,4 +1,5 @@
 import base64
+import os
 import threading
 import time
 
@@ -7,8 +8,7 @@ import cv2
 from api import state
 from api.runtime import cfg
 
-CAMERA_DEVICE = "/dev/video0"
-CAMERA_INDEX = 0
+RTSP_URL = os.environ.get("CAMERA_URL", "rtsp://192.168.0.127/live/mainstream")
 
 _cap_lock = threading.Lock()
 _cap = None
@@ -16,9 +16,8 @@ _cap = None
 
 def _open_camera():
     global _cap
-    cap = cv2.VideoCapture(CAMERA_INDEX)
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+    cap = cv2.VideoCapture(RTSP_URL)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # prevent stale-frame buildup
     _cap = cap
 
@@ -28,10 +27,19 @@ def _camera_loop():
     _open_camera()
     while True:
         t0 = time.monotonic()
+        if state.viewer_count == 0:
+            time.sleep(0.1)
+            continue
         with _cap_lock:
             _cap.grab()               # discard any queued frame
             ret, frame = _cap.retrieve()
             # frame = cv2.flip(frame, 1)
+        if not ret:
+            print("[camera] frame grab failed — reconnecting…")
+            time.sleep(2)
+            with _cap_lock:
+                _open_camera()
+            continue
         if ret:
             jpg = encode_bytes(frame)
 
