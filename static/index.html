@@ -435,6 +435,18 @@
       <div class="tab-page-inner" style="flex:1;overflow-y:auto;padding:24px;">
         <div class="settings-page">
 
+          <!-- Model selector -->
+          <div class="settings-section">
+            <div class="settings-section-header">Active Model</div>
+            <div class="settings-grid">
+              <div class="settings-field full-width" style="grid-column:1/-1">
+                <label class="field-label" for="s-active-model">Model</label>
+                <select class="field-control" id="s-active-model"></select>
+                <span class="field-helper">Switching loads a new GGUF — takes ~30s. Stop any live session first.</span>
+              </div>
+            </div>
+          </div>
+
           <!-- General -->
           <div class="settings-section">
             <div class="settings-section-header">General Settings</div>
@@ -563,7 +575,16 @@
 
   </div><!-- /app -->
 
+  <!-- Model switch overlay -->
+  <div id="model-switch-overlay" hidden>
+    <div class="model-switch-card">
+      <div class="model-switch-spinner"></div>
+      <div id="model-switch-msg">Switching model…</div>
+    </div>
+  </div>
+
   <div id="settings-toast">✓ Settings saved</div>
+  <div id="model-toast"></div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/state.js"></script>

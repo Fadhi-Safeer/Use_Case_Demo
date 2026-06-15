@@ -30,7 +30,6 @@ _CUSTOM_SYSTEM = (
 )
 
 _settings = {
-    "model":                    "qwen3-vl:2b-cli",
     "num_predict":              512,
     "max_image_size":           320,
     "frame_interval":           2.0,

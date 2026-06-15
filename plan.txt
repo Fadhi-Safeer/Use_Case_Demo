@@ -1,0 +1,441 @@
+BOTTLENECK AUDIT — Fadhi Use Case Demo on Jetson Orin Nano 8GB
+================================================================
+
+PART A — STATIC BOTTLENECK ANALYSIS (from code)
+================================================================
+
+1. EVENT LOOP BLOCKING
+----------------------
+
+Finding 1.1 — encode_b64() runs synchronous OpenCV on event loop [CRITICAL]
+  Files: live_session.py:191, live_session.py:192, camera.py:70-82
+  What: encode_b64() chains cv2.imdecode → cv2.resize → cv2.imencode → base64.b64encode.
+        All synchronous. No run_in_executor. Runs inside "async with state.processing_lock:"
+        on the event loop thread.
+  Why it matters: Every HTTP handler (/status, /history, MJPEG feed) STALLS for the duration.
+        On Orin Nano ARM cores, two encode_b64 calls likely take 10-40ms total.
+        During that window, all poll responses and stream frames queue up.
+  Cost: 10-40ms event loop freeze per inference cycle (every 2-3s).
+
+Finding 1.2 — /video_feed generator uses time.sleep() in sync generator
+  File: feed.py:26 (40ms sleep), feed.py:22-23 (50ms sleep)
+  What: Each MJPEG viewer permanently occupies one threadpool worker.
+        Default anyio pool = 40 threads.
+  Why it matters: 3 browser tabs = 3 permanently blocked threads. Constrains pool
+        available for /status and /history (also sync def routes).
+  Cost: Thread exhaustion risk with many viewers.
+
+Finding 1.3 — /status acquires threading.Lock from threadpool
+  File: analyze.py:112-113
+  What: "with state.frame_lock:" inside sync def route. Camera thread holds this lock
+        during JPEG encode (~1-3ms at 30fps).
+  Cost: Low. Brief contention only under very high poll frequency.
+
+Finding 1.4 — New httpx.AsyncClient created per inference call
+  Files: llama_client.py:43, improve.py:34
+  What: "async with httpx.AsyncClient() as client:" — new TCP connection every call.
+        No connection pooling/reuse.
+  Cost: ~1ms TCP overhead per frame. Minor but wasteful.
+
+
+2. PER-FRAME REDUNDANT WORK
+----------------------------
+
+Finding 2.1 — Same JPEG decoded twice in consumer [HIGH]
+  Files: live_session.py:191-192, camera.py:72-76
+  What: encode_b64() called twice with identical item.frame_jpg bytes.
+        Each call runs cv2.imdecode to decompress the full 1280x720 JPEG to numpy.
+        First call: resize to 320x180 for inference.
+        Second call: resize to 96x64 for thumbnail.
+        The imdecode (expensive part) happens TWICE on the SAME bytes.
+  Cost: 6-20ms wasted CPU per inference cycle. Doubles event loop block from Finding 1.1.
+
+Finding 2.2 — Camera encodes full-res JPEG at 30fps, consumed at 0.3Hz [HIGH]
+  File: camera.py:44
+  What: "jpg = encode_bytes(frame)" encodes full 1280x720 at quality 80, EVERY frame (~30fps).
+        Stored as state.latest_frame.
+        The MJPEG feed (feed.py:20) prefers state.latest_frame_display (640px version).
+        The producer (live_session.py:124) reads latest_frame only every 2-3 seconds.
+        So ~29 out of 30 full-res JPEG encodes per second are WASTED.
+  Also: camera.py:54 encodes display version at 640px/q65, rate-limited to 25fps.
+        Both encodes happen on the camera thread, competing for CPU with everything else.
+  Cost: ~90-230ms/s of CPU burned encoding frames nobody reads. On 6 ARM cores sharing
+        GIL with the event loop, this is significant.
+
+Finding 2.3 — Config reads per frame in camera loop [MINOR]
+  File: camera.py:47,50,51,53
+  What: cfg("display_fps_cap"), cfg("display_max_width"), cfg("display_jpeg_quality")
+        are dict lookups every frame (~30/s).
+  Cost: Negligible (~100ns each). Intentionally hot-reloadable.
+
+
+3. HISTORY LIST SCALING
+-----------------------
+
+Finding 3.1 — /history serializes full history with inline thumbnails every poll [HIGH]
+  Files: analyze.py:137-140, live_session.py:209
+  What: list(state.history) shallow-copies up to 100 entries.
+        JSONResponse serializes entire list including base64 thumbnail strings.
+        Each completed entry: thumb = base64 of 96x64 q25 JPEG = ~1.3-4KB.
+        Plus prompt text, result, metadata.
+  Size estimate:
+        Per entry: ~2-5KB (dominated by thumbnail)
+        Full history (100 entries): ~200-500KB JSON payload
+        At 1 poll/sec per tab: 200-500KB/s
+        With 2 tabs: 400KB-1MB/s
+  No pagination. No ETag. No incremental updates. No server-side filtering.
+  Cost: 5-20ms CPU for json.dumps on ARM cores, repeated every second per tab.
+
+Finding 3.2 — Double /history fetch when on home tab during live session
+  Files: ui.js:69-70 (pollLoop fetches when activeTab === 'home'),
+         ui.js:92 (resultsLoop fetches unconditionally while session live)
+  What: Both fire every 1s. Home tab + live session = 2x /history polls/sec from ONE tab.
+  Cost: Doubled bandwidth + serialization.
+
+Finding 3.3 — Linear scan of history on every inference + cancel
+  File: live_session.py:97-99
+  What: _find_history_entry does next((j for j in state.history if j["id"] == entry_id), None)
+        Called at line 181 (every consumer iteration) and line 259 (every cancel during shutdown).
+  Cost: ~100 dict lookups + string comparisons at depth 100. Microseconds. NOT meaningful
+        at 0.3-0.5 Hz call rate with max 100 entries.
+
+Finding 3.4 — list.insert(0, ...) is O(n)
+  File: live_session.py:92
+  What: state.history.insert(0, entry) shifts all 100 elements.
+  Cost: Microseconds. Not meaningful.
+
+Finding 3.5 — Data race on state.history (correctness, not performance)
+  What: /history (analyze.py:136) is sync def → runs in threadpool.
+        History mutations (live_session.py:91-94, 182-184, 203-212) run on event loop thread.
+        No lock protects concurrent access.
+  Cost: CPython GIL makes catastrophic corruption unlikely, but inconsistent snapshot possible.
+
+
+4. LOCK CONTENTION
+------------------
+
+Finding 4.1 — processing_lock held during CPU work that doesn't need GPU [MEDIUM]
+  File: live_session.py:186-224
+  What: Lock acquired at line 186, released after line 224. Contents:
+        - Lines 191-192: encode_b64 calls (CPU-only image processing) — DO NOT NEED GPU
+        - Line 194: await query(...) — NEEDS GPU (llama-server inference)
+        - Lines 197-212: latency recording, alert update, history update — DO NOT NEED GPU
+  Why it matters: Lock exists to serialize GPU access. But held for 10-40ms of CPU work
+        that could run before acquiring. Blocks /improve_prompt unnecessarily.
+  Cost: 10-40ms unnecessary lock hold time per inference cycle.
+
+Finding 4.2 — /improve_prompt TOCTOU then blocks on lock [MEDIUM]
+  File: improve.py:27 (check), improve.py:32 (acquire)
+  What: Checks processing_lock.locked() → returns 503. Then acquires lock.
+        Between check and acquire, consumer can grab lock.
+        User gets 30-second hang instead of immediate 503.
+  Cost: UX issue. Not throughput per se.
+
+Finding 4.3 — alert_manager.update() acquires threading.Lock inside processing_lock
+  File: live_session.py:201
+  What: Double-lock situation. But _play_alert() is a no-op, so hold time is microseconds.
+  Cost: Negligible currently.
+
+
+5. MJPEG STREAM COST
+---------------------
+
+Finding 5.1 — Stream bandwidth estimate
+  What: Display frame = 640px wide, JPEG quality 65. Typical: 20-60KB per frame.
+        FPS cap = 25 (camera-side rate limit + feed-side sleep).
+  Per viewer: 20-60KB × 25 = 500KB/s to 1.5MB/s (4-12 Mbps)
+  Over Tailscale: fine for 1 viewer. 3 viewers = 12-36 Mbps. Gets tight.
+
+Finding 5.2 — Stream fully independent of inference path
+  What: Camera thread encodes display JPEGs → state.latest_frame_display.
+        Feed generator reads from latest_frame_display.
+        Consumer reads from state.latest_frame (full-res) and re-encodes independently.
+        ZERO shared encode work between stream and inference.
+
+Finding 5.3 — Full-res encode serves only the producer (low duty cycle)
+  File: camera.py:44
+  What: state.latest_frame (full-res, q80) encoded every frame.
+        Only consumer: live_session.py:124-125 reads it every 2-3s.
+        MJPEG feed uses latest_frame_display, falls back to latest_frame only when display isn't ready.
+  Cost: ~29 wasted full-res encodes/sec (see Finding 2.2).
+
+
+6. POLLING OVERHEAD
+-------------------
+
+Finding 6.1 — /status is cheap
+  File: analyze.py:110-130
+  What: Reads ~10 scalars from module globals. One brief frame_lock acquisition.
+  Cost: ~300-400 bytes JSON. Negligible.
+
+Finding 6.2 — /history is expensive per call
+  See Finding 3.1.
+  200-500KB JSON serialized every call. json.dumps of 500KB on ARM = ~5-20ms.
+  Runs in threadpool, doesn't block event loop, but eats CPU.
+
+Finding 6.3 — No conditional fetching
+  What: Frontend always fetches full history. No ETag, no seq_num filtering server-side,
+        no SSE/WebSocket push.
+  Cost: Constant 200-500KB/s of serialization + transfer regardless of changes.
+
+
+7. MEMORY
+---------
+
+Finding 7.1 — Steady-state memory budget
+
+  Component                              Estimate
+  ─────────────────────────────────────  ────────────────
+  Qwen3VL-2B Q4_K_M in VRAM             ~1.5-2.0 GB
+  mmproj (vision encoder) Q8_0 in VRAM   ~0.3-0.5 GB
+  Python process + FastAPI               ~100-200 MB
+  Camera numpy frame (1280x720x3)        ~2.8 MB (transient)
+  state.latest_frame (full-res JPEG)     ~100-200 KB
+  state.latest_frame_display (640px)     ~30-60 KB
+  Queue: practical 0-2 CaptureItems      ~300-400 KB
+  History: 100 entries with thumbs        ~200-500 KB
+  ─────────────────────────────────────  ────────────────
+  STEADY-STATE TOTAL                     ~2.5-3.5 GB
+
+  On 8GB unified memory: leaves ~4.5-5.5 GB for OS + llama-server + CUDA runtime. Fine.
+
+Finding 7.2 — Unbounded queue growth under sustained load [MEDIUM]
+  File: analyze.py:71
+  What: asyncio.Queue() — NO maxsize argument.
+        runtime.py:39 defines max_queue_size=2 but it is DEAD CONFIG — never read by any code.
+        If inference takes 10s and capture = 2s, queue grows ~4 items per inference cycle.
+        Each item = ~150KB JPEG bytes.
+        Over 30-minute session with 10s inference: ~900 items = ~135MB.
+        Warning tiers (20, 50, 100) log but DON'T THROTTLE.
+  Cost: Memory leak proportional to session_duration × (capture_rate - inference_rate).
+
+Finding 7.3 — Transient allocation spike during consumer
+  What: encode_b64 at line 191 briefly holds: original JPEG (~150KB) + decoded numpy
+        (1280x720x3 = 2.8MB full-res from imdecode) + resized array + re-encoded JPEG + b64 string.
+  Cost: Peak ~3-4MB transient. Not concerning on 8GB.
+
+
+8. STARTUP / PER-REQUEST RE-COMPUTATION
+---------------------------------------
+
+Finding 8.1 — httpx.AsyncClient created per inference call
+  Files: llama_client.py:43, improve.py:34
+  What: New client per query() call. TCP setup + teardown every frame.
+  Fix: Persistent client with connection pooling.
+  Cost: ~1ms per frame. Minor.
+
+Finding 8.2 — cfg() lookups per frame
+  What: Consumer reads cfg("max_image_size"), cfg("num_predict") every frame.
+        Camera reads cfg("display_fps_cap"), cfg("display_max_width"), cfg("display_jpeg_quality").
+  Cost: Negligible. Dict lookups ~100ns. Intentionally hot-reloadable.
+
+Finding 8.3 — Prompt strings copied into every CaptureItem
+  File: live_session.py:130-139
+  What: Same prompt/system_prompt strings referenced in every CaptureItem for entire session.
+  Cost: Reference copy, not deep copy. Negligible.
+
+
+================================================================
+RANKED BOTTLENECKS (static view, most → least impact)
+================================================================
+
+ #1  [2.2] Full-res JPEG encode at 30fps, consumed at 0.3Hz
+     → ~90-230ms/s wasted CPU on camera thread; competes with everything on ARM cores
+
+ #2  [1.1] Sync OpenCV on event loop (encode_b64 ×2)
+     → 10-40ms event loop stall per inference cycle; all HTTP handlers freeze
+
+ #3  [2.1] Same JPEG decoded twice in consumer
+     → 6-20ms wasted CPU per inference; doubles event loop block from #2
+
+ #4  [3.1] /history serializes 200-500KB every second per tab
+     → 5-20ms CPU + bandwidth per tab; O(tabs) multiplier
+
+ #5  [7.2] Unbounded queue (dead max_queue_size config)
+     → Slow memory leak ~150KB × capture surplus/s; grows indefinitely
+
+ #6  [4.1] processing_lock held during CPU encode work
+     → 10-40ms unnecessary lock extension; blocks /improve_prompt
+
+ #7  [5.1] MJPEG bandwidth 0.5-1.5MB/s per viewer
+     → Scales with viewers; pressure on Tailscale link
+
+ #8  [1.4/8.1] New httpx client per inference
+     → ~1ms TCP overhead per frame; minor
+
+ #9  [4.2] /improve_prompt TOCTOU
+     → UX hang, not throughput
+
+#10  [3.5] Data race on history list
+     → Correctness issue, not performance
+
+
+================================================================
+PART B — RUNTIME MEASUREMENTS TO RUN ON JETSON
+================================================================
+
+Run these WHILE a live session is active (POST /start_live with gear or weapon use case).
+
+────────────────────────────────────────────────────────────────
+B1. INFERENCE LATENCY PER FRAME
+────────────────────────────────────────────────────────────────
+
+  watch -n2 'curl -s http://localhost:8000/status | python3 -m json.tool | grep -E "latency|queue|idle"'
+
+  Look for:
+  - last_inference_latency_ms    → capture-to-result time (includes queue wait)
+  - avg_inference_latency_ms     → rolling average of last 10
+  - queue_depth                  → growing = inference can't keep up
+  - consumer_idle_seconds        → >0 means consumer waiting for work (inference faster than capture)
+
+  If avg_latency >> frame_interval × 1000, queue will grow. Target: latency < 2× interval.
+
+────────────────────────────────────────────────────────────────
+B2. GPU UTILIZATION
+────────────────────────────────────────────────────────────────
+
+  sudo tegrastats --interval 1000 | tee /tmp/tegrastats.log
+
+  Look for:
+  - GR3D_FREQ XX%     → GPU utilization
+  - Near 100% during inference = GPU is the limiter
+  - 0% between inferences = GPU idle, CPU bottleneck during encode phases
+
+  If GPU < 80% while inference is slow → something else (CPU prep, I/O) is limiting.
+
+────────────────────────────────────────────────────────────────
+B3. CPU SATURATION
+────────────────────────────────────────────────────────────────
+
+  # Per-core (Orin Nano has 6 ARM cores):
+  mpstat -P ALL 1 | tee /tmp/cpu.log
+
+  # Per-thread of python process:
+  pidstat -p $(pgrep -f "python main.py") -t 1 | tee /tmp/python_threads.log
+
+  Look for:
+  - Any single core at 100% → GIL contention (camera thread + event loop on one core)
+  - Two cores pegged → camera thread AND event loop both saturated
+  - If one core pinned, others idle → GIL is the bottleneck
+
+────────────────────────────────────────────────────────────────
+B4. THERMAL THROTTLING
+────────────────────────────────────────────────────────────────
+
+  # During sustained 10+ minute session:
+  sudo tegrastats --interval 1000 | grep -oE 'tj@[0-9.]+C|CPU@[0-9.]+C|GPU@[0-9.]+C'
+
+  # Check power/clock state:
+  sudo nvpmodel -q
+  sudo jetson_clocks --show
+
+  # Or direct thermal zones:
+  watch -n1 'cat /sys/devices/virtual/thermal/thermal_zone*/temp'
+
+  Look for:
+  - tj approaching 97C → throttling kicks in on Orin Nano
+  - Compare inference latency at cold start vs 10 min in
+  - Clock drops = thermal throttle active
+
+────────────────────────────────────────────────────────────────
+B5. MEMORY PRESSURE
+────────────────────────────────────────────────────────────────
+
+  # Unified memory (GPU+CPU):
+  sudo tegrastats --interval 1000 | grep -oE 'RAM [0-9]+/[0-9]+MB'
+
+  # Python + llama-server RSS over time:
+  watch -n5 'ps -o pid,rss,vsz,comm -p $(pgrep -f "python main.py"),$(pgrep -f "llama-server")'
+
+  # System-wide:
+  watch -n5 'free -m'
+
+  Look for:
+  - RAM approaching 7000/7627MB → memory pressure
+  - Python RSS growing over time → queue leak (Finding 7.2)
+  - MemAvailable < 500MB → OOM killer risk
+
+────────────────────────────────────────────────────────────────
+B6. CAMERA ACTUAL FPS
+────────────────────────────────────────────────────────────────
+
+  # Count MJPEG frame boundaries over 10 seconds:
+  timeout 10 curl -s http://localhost:8000/video_feed | grep -c "^--frame"
+  # Divide result by 10 = actual FPS
+
+  # Or measure throughput:
+  curl -s http://localhost:8000/video_feed | pv > /dev/null
+  # Divide KB/s by ~30-50KB avg frame size = approx FPS
+
+  Target: ~25fps (display_fps_cap). Lower = camera thread or encode can't keep up.
+
+────────────────────────────────────────────────────────────────
+B7. CPU TIME IN ENCODE VS INFERENCE (profiling)
+────────────────────────────────────────────────────────────────
+
+  # Install py-spy (one time):
+  pip install py-spy
+
+  # Record 30s flame graph during live session:
+  sudo py-spy record -o /tmp/profile.svg -p $(pgrep -f "python main.py") --duration 30
+
+  # Open /tmp/profile.svg in browser.
+
+  Look for:
+  - cv2.imencode  → camera thread encode cost (Finding 2.2)
+  - cv2.imdecode  → consumer decode cost (Finding 2.1)
+  - cv2.resize    → consumer resize cost
+  - base64.b64encode → b64 cost
+  - json.dumps (starlette/JSONResponse) → history serialization cost (Finding 3.1)
+
+  If cv2.imencode > 30% of CPU → full-res encode at 30fps is top CPU bottleneck.
+
+────────────────────────────────────────────────────────────────
+B8. EVENT LOOP LAG
+────────────────────────────────────────────────────────────────
+
+  # Measure /status response time in tight loop:
+  while true; do
+    curl -s -o /dev/null -w "%{time_total}\n" http://localhost:8000/status
+    sleep 0.1
+  done | tee /tmp/status_latency.log
+
+  # Run for 30+ seconds during active live session, then analyze:
+  # awk '{sum+=$1; if($1>max)max=$1} END{print "avg:",sum/NR,"max:",max}' /tmp/status_latency.log
+
+  Look for:
+  - Normal: < 10ms (simple dict read)
+  - Spikes to 40-100ms every 2-3s → event loop blocked by encode_b64 (Finding 1.1)
+  - Spikes correlate with capture interval = confirmed event loop blocking
+
+  This is the strongest signal for whether encode_b64 must move to run_in_executor.
+
+
+================================================================
+SUMMARY
+================================================================
+
+WHAT CODE STRONGLY SUGGESTS IS THE #1 BOTTLENECK:
+
+The camera thread encoding full-resolution JPEGs at 30fps when only ~0.3-0.5 frames/second
+are consumed (Finding 2.2). This burns 90-230ms/s of CPU on ARM cores also needed for
+inference prep and HTTP handling. Combined with synchronous encode_b64 on the event loop
+(Finding 1.1), the system does roughly 10x more image encoding work than necessary, and
+does it in the worst possible places (event loop thread for consumer, GIL-contending camera
+thread for stream).
+
+The /history endpoint serializing 200-500KB of JSON every second (Finding 3.1) is the second
+major concern — constant unnecessary work that scales linearly with browser tabs.
+
+WHAT WE GENUINELY CANNOT KNOW UNTIL PART B IS RUN:
+
+- Whether GPU or CPU is the actual inference limiter (B2 + B3). If GPU is at 100% during
+  inference, CPU optimizations won't improve end-to-end latency — only UI responsiveness.
+- Whether thermal throttling degrades performance over time (B4). Orin Nano in max power
+  mode may throttle after 10-15 minutes of sustained load.
+- Whether the queue actually grows in practice (B5) — depends on real inference latency
+  vs capture interval, measurable only at runtime.
+- Whether event loop blocking is perceptible to users (B8) — the 10-40ms estimate is from
+  code analysis; actual ARM core performance may be better or worse.
+
+Run Part B measurements first, then prioritize fixes based on what the numbers show.

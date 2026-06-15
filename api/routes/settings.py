@@ -7,7 +7,6 @@ from api.camera import RTSP_URL
 router = APIRouter()
 
 ALLOWED_KEYS = {
-    "model",
     "num_predict",
     "max_image_size",
     "frame_interval",
@@ -28,7 +27,6 @@ ALLOWED_KEYS = {
 
 def _current_settings():
     return {
-        "model":                 cfg("model"),
         "num_predict":           cfg("num_predict"),
         "max_image_size":        cfg("max_image_size"),
         "frame_interval":        cfg("frame_interval"),

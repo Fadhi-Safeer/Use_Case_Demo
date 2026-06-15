@@ -44,6 +44,9 @@ tmp/
 temp/
 *.tmp
 
+# Runtime state (active model selection)
+state/
+
 # Static generated cache
 static/**/*.map
 

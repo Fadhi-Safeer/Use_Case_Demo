@@ -10,6 +10,7 @@ from api.runtime import (
 )
 
 processing_lock: asyncio.Lock = None   # initialised in main.py lifespan
+model_manager = None                   # ModelManager; initialised in main.py lifespan
 
 latest_frame: bytes = None
 latest_frame_display: bytes = None

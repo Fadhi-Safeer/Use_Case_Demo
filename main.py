@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import os
 import socket
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,19 +13,46 @@ from fastapi.staticfiles import StaticFiles
 from api import state
 from api.camera import start_camera
 from api.constants import APP_HOST, APP_PORT
+from api.model_manager import ModelManager, load_catalog, read_state_file, write_state_file
 from api.routes.analyze import router as analyze_router
 from api.routes.feed import router as feed_router
 from api.routes.improve import router as improve_router
+from api.routes.model import router as model_router
 from api.routes.settings import router as settings_router
 
 BASE_DIR = Path(__file__).parent
 
+log = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Ensure prebuilt llama.cpp .so files are found regardless of how the app was started
+    bin_dir = str(BASE_DIR / "bin")
+    existing = os.environ.get("LD_LIBRARY_PATH", "")
+    if bin_dir not in existing.split(":"):
+        os.environ["LD_LIBRARY_PATH"] = f"{bin_dir}:{existing}" if existing else bin_dir
+
+    # Load model catalog and resolve active model
+    catalog = load_catalog()
+    active_id = read_state_file(catalog)
+
+    mm = ModelManager(catalog)
+    state.model_manager = mm
+
+    try:
+        await mm.start(active_id)
+        write_state_file(mm.active_id)
+    except Exception as exc:
+        log.error("Failed to start llama-server on startup: %s", exc)
+        # App still boots — camera + UI work; inference returns errors until fixed via UI.
+
     state.processing_lock = asyncio.Lock()
     start_camera()
+
     yield
+
+    await mm.stop()
 
 
 app = FastAPI(title="Robomy Live VLM", lifespan=lifespan)
@@ -34,6 +63,7 @@ app.include_router(feed_router)
 app.include_router(analyze_router)
 app.include_router(improve_router)
 app.include_router(settings_router)
+app.include_router(model_router)
 
 
 @app.get("/")

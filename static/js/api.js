@@ -55,6 +55,20 @@ async function stopLive() {
   return r.json();
 }
 
+async function fetchActiveModel() {
+  const r = await fetch('/settings/model');
+  return r.json();
+}
+
+async function postActiveModel(model_id) {
+  const r = await fetch('/settings/model', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model_id }),
+  });
+  return r.json();
+}
+
 async function improvePrompt(rawPrompt) {
   const r = await fetch('/improve_prompt', {
     method: 'POST',

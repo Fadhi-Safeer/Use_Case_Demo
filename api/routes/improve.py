@@ -4,7 +4,6 @@ from fastapi.responses import JSONResponse
 
 from api import state
 from api.constants import LLAMA_SERVER_URL, INFERENCE_TIMEOUT
-from api.runtime import cfg
 
 router = APIRouter()
 
@@ -35,7 +34,6 @@ async def improve_prompt(data: dict):
                 resp = await client.post(
                     f"{LLAMA_SERVER_URL}/v1/chat/completions",
                     json={
-                        "model": cfg("model"),
                         "max_tokens": 300,
                         "temperature": 0.4,
                         "messages": [

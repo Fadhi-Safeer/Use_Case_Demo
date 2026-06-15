@@ -65,6 +65,13 @@ async function pollLoop() {
     if (procDot)  procDot.className  = 'status-dot ' + (busy ? 'busy' : 'idle');
     if (procText) procText.textContent = busy ? 'Analyzing…' : 'Idle';
 
+    // Disable model dropdown while a session is live
+    const modelSel = document.getElementById('s-active-model');
+    if (modelSel) {
+      modelSel.disabled = busy;
+      modelSel.title = busy ? 'Stop the live session before switching model' : '';
+    }
+
     let homeHist = null;
     if (state.activeTab === 'home') {
       const h = await fetchHistory();
@@ -314,6 +321,92 @@ function showToast() {
   setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+function showModelToast(msg, isErr) {
+  const t = document.getElementById('model-toast');
+  t.textContent = msg;
+  t.className = isErr ? 'show-err' : 'show-ok';
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => { t.className = ''; }, 3000);
+}
+
+
+// ── Model selector ────────────────────────────────────────────────────────────
+
+let _currentModelId = '';
+
+async function loadModelSelector() {
+  try {
+    const data = await fetchActiveModel();
+    _currentModelId = data.active_id || '';
+    const sel = document.getElementById('s-active-model');
+    if (!sel) return;
+    sel.innerHTML = '';
+    (data.available || []).forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      if (m.id === data.active_id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function _onModelChange(e) {
+  const newId = e.target.value;
+  if (newId === _currentModelId) return;
+
+  const runningUc = state.activeRunningTab;
+  if (runningUc) {
+    const ok = confirm('A live session is currently running. Switching models will stop it. Continue?');
+    if (!ok) {
+      e.target.value = _currentModelId;
+      return;
+    }
+    await _stopLiveForTab(runningUc).catch(() => {});
+    // Wait until backend confirms stopped
+    for (let i = 0; i < 20; i++) {
+      try {
+        const s = await fetchStatus();
+        if (!s.live_mode) break;
+      } catch (_) {}
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
+
+  // Show overlay, disable interaction
+  document.getElementById('model-switch-overlay').hidden = false;
+  document.getElementById('model-switch-msg').textContent = 'Switching model… this may take ~30s';
+  _setSessionButtonsDisabled(true);
+
+  try {
+    const res = await postActiveModel(newId);
+    if (res.status === 'ready') {
+      _currentModelId = res.active_id;
+      e.target.value  = res.active_id;
+      showModelToast('✓ Model ready: ' + (res.active_label || res.active_id), false);
+    } else {
+      // Revert dropdown to previous
+      e.target.value = _currentModelId;
+      showModelToast('✗ ' + (res.message || 'Switch failed'), true);
+    }
+  } catch (err) {
+    e.target.value = _currentModelId;
+    showModelToast('✗ Network error: ' + err.message, true);
+  } finally {
+    document.getElementById('model-switch-overlay').hidden = true;
+    _setSessionButtonsDisabled(false);
+  }
+}
+
+function _setSessionButtonsDisabled(disabled) {
+  ['gear', 'weapon', 'custom'].forEach(uc => {
+    const btn = document.getElementById(`start-btn-${uc}`);
+    if (btn) btn.disabled = disabled;
+  });
+  const imp = document.getElementById('improve-prompt-btn');
+  if (imp) imp.disabled = disabled;
+}
+
 
 // ── Home page update ──────────────────────────────────────────────────────────
 
@@ -360,6 +453,12 @@ function init() {
   }).catch(() => {
     loadSettingsIntoForm(DEFAULTS);
     loadPromptPreviews(DEFAULTS);
+  });
+
+  // Model selector
+  loadModelSelector().then(() => {
+    const sel = document.getElementById('s-active-model');
+    if (sel) sel.addEventListener('change', _onModelChange);
   });
 
   // Tab buttons
