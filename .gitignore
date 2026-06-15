@@ -22,9 +22,6 @@ env/
 .DS_Store
 Thumbs.db
 
-# Claude / local tool settings
-.claude/settings.local.json
-
 # Logs
 *.log
 
@@ -56,4 +53,5 @@ static/**/*.map
 
 CLAUDE.md
 NOTES.md
+.claude/
 bin/

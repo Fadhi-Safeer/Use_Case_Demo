@@ -2,13 +2,13 @@ import asyncio
 import dataclasses
 import logging
 import time
-from datetime import datetime
 
 import api.session as session
 from api import state
-from api.camera import encode_b64
-from api.runtime import cfg
-from api.inference import query
+from api.config import cfg
+from api.inference.client import query
+from api.live.history import _find_history_entry, _insert_history_entry, _now_hms, _record_latency
+from api.utils.imaging import encode_b64
 
 log = logging.getLogger(__name__)
 
@@ -61,47 +61,6 @@ def _check_queue_warnings(queue: asyncio.Queue):
     if fired_tier > session.last_warned_tier:
         log.log(fired_level, f"[queue] depth={depth}: {fired_msg}")
         session.last_warned_tier = fired_tier
-
-
-def _record_latency(latency_ms: float):
-    state._latency_window.append(latency_ms)
-    state.last_inference_latency_ms = int(latency_ms)
-    state.avg_inference_latency_ms  = int(
-        sum(state._latency_window) / len(state._latency_window)
-    )
-
-
-def _make_history_entry(item: CaptureItem, status: str = "queued") -> dict:
-    return {
-        "id":          f"{item.session_id}-{item.seq_num}",
-        "session_id":  item.session_id,
-        "use_case":    item.use_case,
-        "status":      status,
-        "prompt":      item.prompt,
-        "result":      None,
-        "elapsed":     None,
-        "latency_ms":  None,
-        "thumb":       None,
-        "timestamp":   datetime.now().strftime("%H:%M:%S"),
-        "alert_fired": False,
-        "seq_num":     item.seq_num,
-    }
-
-
-def _insert_history_entry(item: CaptureItem, status: str = "queued"):
-    state.history.insert(0, _make_history_entry(item, status))
-    if len(state.history) > state.HISTORY_MAX:
-        state.history.pop()
-
-
-def _find_history_entry(session_id: str, seq_num: int):
-    entry_id = f"{session_id}-{seq_num}"
-    return next((j for j in state.history if j["id"] == entry_id), None)
-
-
-def _on_inference_stuck(depth: int, idle_seconds: float):
-    """Hook point for future watchdog. No-op."""
-    pass
 
 
 # ── Producer coroutine ────────────────────────────────────────────────────────
@@ -171,7 +130,6 @@ async def _consumer(queue: asyncio.Queue):
                         f"queue depth={queue.qsize()}"
                     )
                     session.stuck_warning_fired = True
-                    _on_inference_stuck(queue.qsize(), idle)
             continue
 
         # Got an item — run inference
@@ -181,7 +139,7 @@ async def _consumer(queue: asyncio.Queue):
         entry = _find_history_entry(item.session_id, item.seq_num)
         if entry:
             entry["status"]    = "processing"
-            entry["timestamp"] = datetime.now().strftime("%H:%M:%S")
+            entry["timestamp"] = _now_hms()
 
         async with state.processing_lock:
             t0 = time.time()
@@ -207,7 +165,7 @@ async def _consumer(queue: asyncio.Queue):
                         "elapsed":     elapsed,
                         "latency_ms":  latency_ms,
                         "thumb":       thumb_b64,
-                        "timestamp":   datetime.now().strftime("%H:%M:%S"),
+                        "timestamp":   _now_hms(),
                         "alert_fired": alert_fired,
                     })
 
@@ -220,7 +178,7 @@ async def _consumer(queue: asyncio.Queue):
                         "elapsed":   elapsed,
                         "latency_ms": None,
                         "thumb":     None,
-                        "timestamp": datetime.now().strftime("%H:%M:%S"),
+                        "timestamp": _now_hms(),
                     })
 
         session.total_inferred += 1
@@ -260,7 +218,7 @@ async def _shutdown_session(session_id: str):
             if entry:
                 entry.update({
                     "status":      "cancelled",
-                    "timestamp":   datetime.now().strftime("%H:%M:%S"),
+                    "timestamp":   _now_hms(),
                 })
             else:
                 _insert_history_entry(item, status="cancelled")

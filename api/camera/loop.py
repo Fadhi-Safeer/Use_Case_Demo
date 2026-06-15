@@ -1,44 +1,29 @@
-import base64
-import os
 import threading
 import time
 
-import cv2
-
 from api import state
-from api.runtime import cfg
-
-RTSP_URL = os.environ.get("CAMERA_URL", "rtsp://192.168.0.127/live/mainstream")
-
-_cap_lock = threading.Lock()
-_cap = None
-
-
-def _open_camera():
-    global _cap
-    os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-    cap = cv2.VideoCapture(RTSP_URL)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # prevent stale-frame buildup
-    _cap = cap
+from api.camera import device
+from api.config import cfg
+from api.utils.imaging import encode_bytes
 
 
 def _camera_loop():
-    global _cap
-    _open_camera()
+    with device._cap_lock:
+        device._open_camera(device._cameras[device._active_cam_id])
     while True:
         t0 = time.monotonic()
         if state.viewer_count == 0:
             time.sleep(0.1)
             continue
-        with _cap_lock:
-            _cap.grab()               # discard any queued frame
-            ret, frame = _cap.retrieve()
+        with device._cap_lock:
+            device._cap.grab()               # discard any queued frame
+            ret, frame = device._cap.retrieve()
             # frame = cv2.flip(frame, 1)
         if not ret:
             print("[camera] frame grab failed — reconnecting…")
             time.sleep(2)
-            with _cap_lock:
-                _open_camera()
+            with device._cap_lock:
+                device._open_camera(device._cameras[device._active_cam_id])
             continue
         if ret:
             jpg = encode_bytes(frame)
@@ -65,24 +50,3 @@ def _camera_loop():
 def start_camera():
     t = threading.Thread(target=_camera_loop, daemon=True)
     t.start()
-
-
-def encode_bytes(frame_or_bytes, size=None, quality=80):
-    """Return JPEG bytes. Accepts a numpy frame or raw bytes."""
-    if isinstance(frame_or_bytes, (bytes, bytearray)):
-        arr = cv2.imdecode(
-            __import__("numpy").frombuffer(frame_or_bytes, __import__("numpy").uint8),
-            cv2.IMREAD_COLOR,
-        )
-    else:
-        arr = frame_or_bytes
-    if size:
-        arr = cv2.resize(arr, size)
-    _, buf = cv2.imencode(".jpg", arr, [cv2.IMWRITE_JPEG_QUALITY, quality])
-    return buf.tobytes()
-
-
-def encode_b64(frame_bytes, size=None, quality=80):
-    """Return base64-encoded JPEG string."""
-    jpg = encode_bytes(frame_bytes, size=size, quality=quality)
-    return base64.b64encode(jpg).decode("utf-8")

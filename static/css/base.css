@@ -18,7 +18,7 @@ body::before {
   background-size: 128px 128px;
   pointer-events: none;
   z-index: 9999;
-  opacity: 0.6;
+  opacity: 0.4;
 }
 
 button { cursor: pointer; border: none; background: none; font-family: inherit; font-size: inherit; }

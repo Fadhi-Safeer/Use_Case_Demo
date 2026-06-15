@@ -1,6 +1,6 @@
 import httpx
-from api.constants import INFERENCE_TIMEOUT, LLAMA_SERVER_URL
-from api.runtime import cfg
+from api.inference.backend import chat_completion
+from api.config import cfg
 
 
 def _active_cfg() -> dict:
@@ -63,14 +63,7 @@ async def query(frame_b64: str, prompt: str, system_prompt: str = None) -> str:
     }
 
     try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                f"{LLAMA_SERVER_URL}/v1/chat/completions",
-                json=payload,
-                timeout=INFERENCE_TIMEOUT,
-            )
-        resp.raise_for_status()
-        data = resp.json()
+        data = await chat_completion(payload)
         text = data["choices"][0]["message"]["content"]
     except httpx.ConnectError:
         return "[ERROR] llama-server not running. Start it first."

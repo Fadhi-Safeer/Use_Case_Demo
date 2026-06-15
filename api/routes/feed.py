@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from api import state
-from api.runtime import cfg
+from api.config import cfg
 
 router = APIRouter()
 

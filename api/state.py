@@ -2,8 +2,8 @@ import asyncio
 import collections
 import threading
 
-from api.alert_manager import AlertManager
-from api.runtime import (
+from api.alerts import AlertManager
+from api.config import (
     ALERT_CONSECUTIVE_THRESHOLD,
     ALERT_MAX_GAP_SECONDS,
     ALERT_SOUND_PATH,
@@ -24,7 +24,6 @@ history: list = []
 HISTORY_MAX = 100
 
 live_mode_running: bool = False
-live_mode_task = None
 active_prompt: str = ""
 active_use_case: str = ""   # "gear" | "weapon" | "custom" | ""
 

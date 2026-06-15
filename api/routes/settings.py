@@ -1,8 +1,7 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from api.runtime import cfg, update_cfg
-from api.camera import RTSP_URL
+from api.config import cfg, update_cfg
 
 router = APIRouter()
 
@@ -10,10 +9,6 @@ ALLOWED_KEYS = {
     "num_predict",
     "max_image_size",
     "frame_interval",
-    "job_timeout_seconds",
-    "frame_timeout_seconds",
-    "max_queue_size",
-    "show_duplicate_results",
     "gear_system_prompt",
     "gear_user_prompt",
     "weapon_system_prompt",
@@ -22,6 +17,13 @@ ALLOWED_KEYS = {
     "display_max_width",
     "display_jpeg_quality",
     "display_fps_cap",
+    "alert_enabled_default_gear",
+    "alert_enabled_default_weapon",
+    "alert_enabled_default_custom",
+    "alert_on_default_gear",
+    "alert_on_default_weapon",
+    "alert_on_default_custom",
+    "alert_sound_muted",
 }
 
 
@@ -30,19 +32,21 @@ def _current_settings():
         "num_predict":           cfg("num_predict"),
         "max_image_size":        cfg("max_image_size"),
         "frame_interval":        cfg("frame_interval"),
-        "job_timeout_seconds":   cfg("job_timeout_seconds"),
-        "frame_timeout_seconds": cfg("frame_timeout_seconds"),
-        "max_queue_size":        cfg("max_queue_size"),
-        "show_duplicate_results": cfg("show_duplicate_results"),
         "gear_system_prompt":    cfg("gear_system_prompt"),
         "gear_user_prompt":      cfg("gear_user_prompt"),
         "weapon_system_prompt":  cfg("weapon_system_prompt"),
         "weapon_user_prompt":    cfg("weapon_user_prompt"),
         "custom_system_prompt":  cfg("custom_system_prompt"),
-        "camera_device":         RTSP_URL,
         "display_max_width":     cfg("display_max_width"),
         "display_jpeg_quality":  cfg("display_jpeg_quality"),
         "display_fps_cap":       cfg("display_fps_cap"),
+        "alert_enabled_default_gear":   cfg("alert_enabled_default_gear"),
+        "alert_enabled_default_weapon": cfg("alert_enabled_default_weapon"),
+        "alert_enabled_default_custom": cfg("alert_enabled_default_custom"),
+        "alert_on_default_gear":        cfg("alert_on_default_gear"),
+        "alert_on_default_weapon":      cfg("alert_on_default_weapon"),
+        "alert_on_default_custom":      cfg("alert_on_default_custom"),
+        "alert_sound_muted":            cfg("alert_sound_muted"),
     }
 
 

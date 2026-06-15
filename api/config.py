@@ -1,3 +1,21 @@
+from pathlib import Path
+
+# ── Infrastructure constants ────────────────────────────────────────────────
+
+LLAMA_SERVER_URL  = "http://127.0.0.1:8080"
+APP_HOST          = "0.0.0.0"
+APP_PORT          = 8000
+INFERENCE_TIMEOUT = 30
+MODELS_JSON       = Path(__file__).parent.parent / "models.json"
+
+# ── Alert thresholds ─────────────────────────────────────────────────────────
+
+ALERT_CONSECUTIVE_THRESHOLD: int   = 4
+ALERT_MAX_GAP_SECONDS:       float = 10.0
+ALERT_SOUND_PATH:            str   = "assets/alert.wav"
+
+# ── Prompt defaults ──────────────────────────────────────────────────────────
+
 _GEAR_SYSTEM = (
     "/no_think You are a construction site safety compliance inspector. "
     "Examine the image. If no worker is visible, answer No. "
@@ -18,10 +36,6 @@ _WEAPON_SYSTEM = (
 
 _WEAPON_USER = "Is there a weapon or dangerous object visible in this image? Answer Yes or No only."
 
-ALERT_CONSECUTIVE_THRESHOLD: int   = 4
-ALERT_MAX_GAP_SECONDS:       float = 10.0
-ALERT_SOUND_PATH:            str   = "assets/alert.wav"
-
 _CUSTOM_SYSTEM = (
     "/no_think You are a visual analysis assistant. "
     "Examine the image carefully "
@@ -29,14 +43,12 @@ _CUSTOM_SYSTEM = (
     "List detected items separated by commas, no explanation, no sentences."
 )
 
+# ── Settings dict ────────────────────────────────────────────────────────────
+
 _settings = {
     "num_predict":              512,
     "max_image_size":           320,
     "frame_interval":           2.0,
-    "job_timeout_seconds":      120,
-    "frame_timeout_seconds":    30,
-    "max_queue_size":           2,
-    "show_duplicate_results":   False,   # if True, a card is added every cycle even if result text unchanged
     # Per-use-case prompts
     "gear_system_prompt":       _GEAR_SYSTEM,
     "gear_user_prompt":         _GEAR_USER,
@@ -47,6 +59,14 @@ _settings = {
     "display_max_width":        640,
     "display_jpeg_quality":     65,
     "display_fps_cap":          25,
+    # Alert defaults (applied to per-session controls on load/start)
+    "alert_enabled_default_gear":   True,
+    "alert_enabled_default_weapon": True,
+    "alert_enabled_default_custom": False,
+    "alert_on_default_gear":        "no",
+    "alert_on_default_weapon":      "yes",
+    "alert_on_default_custom":      "yes",
+    "alert_sound_muted":            False,
 }
 
 
@@ -57,6 +77,8 @@ def cfg(key):
 def update_cfg(key, value):
     _settings[key] = value
 
+
+# ── Use-case map ─────────────────────────────────────────────────────────────
 
 _USE_CASES = {
     "gear": {

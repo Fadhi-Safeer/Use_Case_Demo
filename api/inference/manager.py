@@ -1,6 +1,5 @@
 import asyncio
 import atexit
-import json
 import logging
 import re
 import signal
@@ -10,13 +9,15 @@ from pathlib import Path
 
 import httpx
 
-from api.constants import LLAMA_SERVER_URL, MODELS_JSON
+from api.config import LLAMA_SERVER_URL, MODELS_JSON
+from api.utils import catalog as catalog_utils
 
 log = logging.getLogger(__name__)
 
-_STATE_FILE = Path(__file__).parent.parent / "state" / "active_model.json"
-_BIN_PATH   = Path(__file__).parent.parent / "bin" / "llama-server"
-_MODELS_ROOT = Path(__file__).parent.parent / "models"
+_REPO_ROOT = Path(__file__).parent.parent.parent
+_STATE_FILE = _REPO_ROOT / "state" / "active_model.json"
+_BIN_PATH   = _REPO_ROOT / "bin" / "llama-server"
+_MODELS_ROOT = _REPO_ROOT / "models"
 
 _HEALTH_POLL_INTERVAL = 1.0
 _HEALTH_TIMEOUT       = 60
@@ -40,7 +41,7 @@ class ModelManager:
         return self.catalog[self.active_id]
 
     def available(self) -> list[dict]:
-        return [{"id": k, "label": v["label"]} for k, v in self.catalog.items()]
+        return catalog_utils.available(self.catalog)
 
     def is_ready(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -69,7 +70,7 @@ class ModelManager:
         tpl = cfg.get("chat_template_override")
         if tpl:
             tpl_path = Path(tpl) if Path(tpl).is_absolute() else (
-                Path(__file__).parent.parent / tpl
+                _REPO_ROOT / tpl
             )
             if not tpl_path.exists():
                 raise FileNotFoundError(
@@ -179,21 +180,12 @@ class ModelManager:
 # ── State file helpers ────────────────────────────────────────────────────────
 
 def load_catalog() -> dict:
-    with open(MODELS_JSON) as f:
-        return json.load(f)
+    return catalog_utils.load_catalog(MODELS_JSON)
 
 
 def read_state_file(catalog: dict) -> str:
-    try:
-        data = json.loads(_STATE_FILE.read_text())
-        mid = data.get("active_id", "")
-        if mid in catalog:
-            return mid
-    except Exception:
-        pass
-    return next(iter(catalog))
+    return catalog_utils.read_state_file(_STATE_FILE, catalog, next(iter(catalog)))
 
 
 def write_state_file(model_id: str) -> None:
-    _STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    _STATE_FILE.write_text(json.dumps({"active_id": model_id}))
+    catalog_utils.write_state_file(_STATE_FILE, model_id)

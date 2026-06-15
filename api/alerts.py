@@ -1,10 +1,7 @@
 import threading
 import time
-import subprocess
-import logging
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
 
 class AlertManager:
 
@@ -28,7 +25,6 @@ class AlertManager:
         self._lock = threading.Lock()
         self._streak: int = 0
         self._last_threat_ts: float | None = None
-        self._is_playing = False
 
     def update(self, is_threat: bool) -> bool:
         now = time.monotonic()
@@ -48,43 +44,4 @@ class AlertManager:
                 self._streak = 0
                 self._last_threat_ts = None
 
-        if triggered:
-            self._play_alert()
-
         return triggered
-
-    def _play_alert(self):
-        # Sound moved to browser — see static/alert.wav
-        # if self._is_playing:
-        #     return
-        #
-        # def _play():
-        #     self._is_playing = True
-        #     try:
-        #         subprocess.run(["aplay", "-q", self.sound_path], timeout=10, check=True)
-        #     except FileNotFoundError:
-        #         try:
-        #             subprocess.run(["paplay", self.sound_path], timeout=10, check=True)
-        #         except Exception as e:
-        #             logger.error("Sound playback failed: %s", e)
-        #     except Exception as e:
-        #         logger.error("Playback error: %s", e)
-        #     finally:
-        #         self._is_playing = False
-        #
-        # t = threading.Thread(target=_play, daemon=True, name="alert-sound")
-        # t.start()
-        pass
-
-    @property
-    def streak(self) -> int:
-        with self._lock:
-            return self._streak
-
-    @property
-    def config(self) -> dict:
-        return {
-            "consecutive_threshold": self.threshold,
-            "max_gap_seconds": self.max_gap,
-            "sound_path": self.sound_path,
-        }

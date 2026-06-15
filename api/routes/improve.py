@@ -3,7 +3,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from api import state
-from api.constants import LLAMA_SERVER_URL, INFERENCE_TIMEOUT
+from api.inference.backend import chat_completion
 
 router = APIRouter()
 
@@ -30,32 +30,25 @@ async def improve_prompt(data: dict):
 
     async with state.processing_lock:
         try:
-            async with httpx.AsyncClient() as client:
-                resp = await client.post(
-                    f"{LLAMA_SERVER_URL}/v1/chat/completions",
-                    json={
-                        "max_tokens": 300,
-                        "temperature": 0.4,
-                        "messages": [
-                            {"role": "system", "content": _SYSTEM_PROMPT},
-                            {"role": "user", "content": prompt},
-                        ],
-                    },
-                    timeout=INFERENCE_TIMEOUT,
+            result = await chat_completion({
+                "max_tokens": 300,
+                "temperature": 0.4,
+                "messages": [
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt},
+                ],
+            })
+            improved = (
+                result.get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", "")
+                .strip()
+            )
+            if not improved:
+                return JSONResponse(
+                    {"error": "Model returned empty response"}, status_code=500
                 )
-                resp.raise_for_status()
-                result = resp.json()
-                improved = (
-                    result.get("choices", [{}])[0]
-                    .get("message", {})
-                    .get("content", "")
-                    .strip()
-                )
-                if not improved:
-                    return JSONResponse(
-                        {"error": "Model returned empty response"}, status_code=500
-                    )
-                return JSONResponse({"improved_prompt": improved})
+            return JSONResponse({"improved_prompt": improved})
         except httpx.TimeoutException:
             return JSONResponse(
                 {"error": "llama-server timeout"}, status_code=504

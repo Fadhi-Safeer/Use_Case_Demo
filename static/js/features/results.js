@@ -1,13 +1,5 @@
 'use strict';
 
-function escHtml(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 /**
  * Determine pass/fail from a Yes/No result text, respecting use-case polarity.
  *
@@ -113,4 +105,55 @@ function addCard(listEl, job, useCase) {
   card.innerHTML = renderCard(job, useCase);
   listEl.insertBefore(card, listEl.firstChild);
   lucide.createIcons();
+}
+
+
+// ── Alert sound (played in browser when alert_fired is true) ──────────────────
+
+const alertSound = new Audio('/static/alert.wav');
+
+// ── Results poll loops ────────────────────────────────────────────────────────
+
+async function resultsLoop(useCase) {
+  const ts = state.tabs[useCase];
+  if (!ts.liveSessionId) return;
+
+  try {
+    const hist = await fetchHistory();
+    const jobs = hist.jobs || [];
+
+    // Show "analyzing" indicator if any entry for this session is in-flight
+    const analyzing = document.getElementById(`${useCase}-analyzing`);
+    if (analyzing) {
+      const inFlight = jobs.some(
+        j => j.session_id === ts.liveSessionId &&
+             (j.status === 'processing' || j.status === 'queued')
+      );
+      analyzing.classList.toggle('visible', inFlight);
+    }
+
+    // Render all done/error/cancelled entries not yet shown, in capture order
+    const listEl = document.getElementById(`results-list-${useCase}`);
+    if (listEl) {
+      const newJobs = jobs
+        .filter(j => j.session_id === ts.liveSessionId &&
+                     j.status !== 'queued' && j.status !== 'processing' &&
+                     (j.seq_num || 0) > ts.lastSeenSeq)
+        .sort((a, b) => (a.seq_num || 0) - (b.seq_num || 0));
+
+      for (const job of newJobs) {
+        ts.lastSeenSeq = job.seq_num || ts.lastSeenSeq;
+        addCard(listEl, job, useCase);
+        if (job.alert_fired) {
+          if (!_alertDefaults.soundMuted) {
+            alertSound.play().catch(e => console.warn('Browser blocked audio:', e));
+          }
+          const card = document.getElementById('card-' + job.id);
+          if (card) card.classList.add('alert-fired');
+        }
+      }
+    }
+  } catch (_) { /* network hiccup */ }
+
+  if (ts.liveSessionId) setTimeout(() => resultsLoop(useCase), 1000);
 }

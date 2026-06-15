@@ -7,7 +7,7 @@
   <title>RoboSafe Vision</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Rajdhani:wght@600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="/static/css/variables.css">
@@ -23,8 +23,8 @@
     <!-- ═══════════════════════════════ TOP NAV ══════════════════════════════ -->
     <nav id="top-nav">
       <div class="logo" style="display:flex; align-items:center; gap:8px;">
-        <img src="/static/images/Robomy_Logo.png" alt="Robomy" style="height:28px; width:auto; display:block;">
-        <img src="/static/images/mysti_logo.png" alt="Mysti" style="height:28px; width:auto; display:block;">
+        <img src="/static/images/Robomy_Logo.png" alt="Robomy" style="height:32px; width:auto; display:block;">
+        <img src="/static/images/mysti_logo.png" alt="Mysti" style="height:32px; width:auto; display:block;">
       </div>
 
       <div id="nav-tabs">
@@ -41,11 +41,11 @@
           Weapon Detection
         </button>
         <button class="nav-tab" data-tab="custom">
-          <i data-lucide="terminal"></i>
+          <i data-lucide="scan-eye"></i>
           Custom Scene/Object
         </button>
         <button class="nav-tab settings-tab" data-tab="settings">
-          <i data-lucide="settings-2"></i>
+          <i data-lucide="sliders-horizontal"></i>
           Settings
         </button>
       </div>
@@ -127,7 +127,7 @@
             <div class="home-uc-launch">Launch <i data-lucide="arrow-right"></i></div>
           </div>
           <div class="home-uc-card home-uc-custom" onclick="switchTab('custom')">
-            <div class="home-uc-icon"><i data-lucide="terminal"></i></div>
+            <div class="home-uc-icon"><i data-lucide="scan-eye"></i></div>
             <div class="home-uc-name">Custom Scene/Object</div>
             <div class="home-uc-desc">Define any detection question for site-specific safety checks.</div>
             <div class="home-uc-launch">Launch <i data-lucide="arrow-right"></i></div>
@@ -140,7 +140,7 @@
           <span class="home-footer-dot">·</span>
           <span>llama-server:8080</span>
           <span class="home-footer-dot">·</span>
-          <span>/dev/video0</span>
+          <span class="cam-label" data-cam-label></span>
           <span class="home-footer-dot">·</span>
           <span>Jetson Orin Nano 8GB</span>
         </div>
@@ -210,7 +210,7 @@
             <div class="live-pulse-dot"></div> Analyzing…
           </div>
           <button class="stop-btn" id="stop-btn-gear">
-            <i data-lucide="square"></i> Stop
+            <i data-lucide="circle-stop"></i> Stop
           </button>
         </div>
         <div class="live-main">
@@ -221,7 +221,7 @@
               No camera signal
             </div>
             <div class="cam-overlay">
-              <span class="cam-label">/dev/video0</span>
+              <span class="cam-label" data-cam-label></span>
               <span class="cam-live">
                 <div class="live-dot"></div>LIVE
               </span>
@@ -304,7 +304,7 @@
             <div class="live-pulse-dot"></div> Analyzing…
           </div>
           <button class="stop-btn" id="stop-btn-weapon">
-            <i data-lucide="square"></i> Stop
+            <i data-lucide="circle-stop"></i> Stop
           </button>
         </div>
         <div class="live-main">
@@ -315,7 +315,7 @@
               No camera signal
             </div>
             <div class="cam-overlay">
-              <span class="cam-label">/dev/video0</span>
+              <span class="cam-label" data-cam-label></span>
               <span class="cam-live">
                 <div class="live-dot"></div>LIVE
               </span>
@@ -350,7 +350,7 @@
 
           <div class="uc-header">
             <div class="uc-badge custom-badge">
-              <i data-lucide="terminal"></i> Custom Scene/Object
+              <i data-lucide="scan-eye"></i> Custom Scene/Object
             </div>
             <div class="uc-title">Free Analysis</div>
             <div class="uc-desc">Enter any object name or instruction for the vision model.</div>
@@ -383,20 +383,20 @@
           </div>
 
           <button class="start-btn custom-start-btn" id="start-btn-custom">
-            <i data-lucide="radio"></i> Start Live Analysis
+            <i data-lucide="sparkles"></i> Start Live Analysis
           </button>
         </div>
       </div>
 
       <div class="uc-live-screen hidden" id="custom-live-screen">
         <div class="live-bar">
-          <div class="uc-badge custom-badge"><i data-lucide="terminal"></i> Custom</div>
+          <div class="uc-badge custom-badge"><i data-lucide="scan-eye"></i> Custom</div>
           <div class="live-bar-prompt" id="custom-live-prompt"></div>
           <div class="analyzing-indicator" id="custom-analyzing">
             <div class="live-pulse-dot"></div> Analyzing…
           </div>
           <button class="stop-btn" id="stop-btn-custom">
-            <i data-lucide="square"></i> Stop
+            <i data-lucide="circle-stop"></i> Stop
           </button>
         </div>
         <div class="live-main">
@@ -407,7 +407,7 @@
               No camera signal
             </div>
             <div class="cam-overlay">
-              <span class="cam-label">/dev/video0</span>
+              <span class="cam-label" data-cam-label></span>
               <span class="cam-live">
                 <div class="live-dot"></div>LIVE
               </span>
@@ -435,139 +435,229 @@
       <div class="tab-page-inner" style="flex:1;overflow-y:auto;padding:24px;">
         <div class="settings-page">
 
-          <!-- Model selector -->
-          <div class="settings-section">
-            <div class="settings-section-header">Active Model</div>
-            <div class="settings-grid">
-              <div class="settings-field full-width" style="grid-column:1/-1">
-                <label class="field-label" for="s-active-model">Model</label>
-                <select class="field-control" id="s-active-model"></select>
-                <span class="field-helper">Switching loads a new GGUF — takes ~30s. Stop any live session first.</span>
-              </div>
-            </div>
+          <!-- Sub-tab nav -->
+          <div class="settings-subnav">
+            <button class="settings-subtab active" data-subtab="setup">Setup</button>
+            <button class="settings-subtab" data-subtab="prompts">Prompts</button>
+            <button class="settings-subtab" data-subtab="general">General</button>
+            <button class="settings-subtab" data-subtab="alerts">Alerts</button>
           </div>
 
-          <!-- General -->
-          <div class="settings-section">
-            <div class="settings-section-header">General Settings</div>
-            <div class="settings-grid">
+          <!-- ── Setup ─────────────────────────────────────────────── -->
+          <div class="settings-subpage" id="settings-sub-setup">
 
-              <div class="settings-field">
-                <label class="field-label" for="s-image-size">Image Size</label>
-                <select class="field-control" id="s-image-size">
-                  <option value="320">320 px</option>
-                  <option value="480">480 px</option>
-                  <option value="640" selected>640 px (default)</option>
-                </select>
-                <span class="field-helper">Larger = more accurate, slower</span>
-              </div>
-
-              <div class="settings-field">
-                <label class="field-label" for="s-num-predict">Max Tokens</label>
-                <input type="number" class="field-control" id="s-num-predict" value="512" min="64" max="2048" step="64">
-                <span class="field-helper">Min 500 recommended for Qwen3</span>
-              </div>
-
-              <div class="settings-field">
-                <label class="field-label" for="s-interval">Frame Interval (s)</label>
-                <select class="field-control" id="s-interval">
-                  <option value="2">2s</option>
-                  <option value="3" selected>3s (default)</option>
-                  <option value="5">5s</option>
-                </select>
-                <span class="field-helper">How often a new frame is analyzed</span>
-              </div>
-
-              <div class="settings-field">
-                <label class="field-label" for="s-job-timeout">Job Timeout (s)</label>
-                <input type="number" class="field-control" id="s-job-timeout" value="120" min="10" max="600" step="10">
-                <span class="field-helper">Max seconds before job is abandoned</span>
-              </div>
-
-              <div class="settings-field">
-                <label class="field-label" for="s-frame-timeout">Frame Timeout (s)</label>
-                <input type="number" class="field-control" id="s-frame-timeout" value="30" min="5" max="120" step="5">
-                <span class="field-helper">Max seconds to wait for a camera frame</span>
-              </div>
-
-              <div class="settings-field">
-                <label class="field-label" for="s-queue-size">Max Queue Size</label>
-                <input type="number" class="field-control" id="s-queue-size" value="50" min="5" max="200" step="5">
-                <span class="field-helper">Max history entries retained</span>
-              </div>
-
-              <div class="settings-field full-width" style="grid-column:1/-1">
-                <label class="field-label">Duplicate Results</label>
-                <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
-                  <input type="checkbox" id="s-show-dupes" style="accent-color:var(--gear2);width:15px;height:15px;">
-                  <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">
-                    Show card even when result is identical to previous cycle
-                  </span>
-                </label>
-                <span class="field-helper">Off (default) — suppresses repeated identical outputs. On — a card appears
-                  every cycle regardless.</span>
-              </div>
-
-            </div>
-          </div>
-
-          <!-- Gear prompts -->
-          <div class="settings-section">
-            <div class="settings-section-header gear-header">
-              <i data-lucide="hard-hat"></i> Gear Validation — Prompts
-            </div>
-            <div class="settings-grid-full">
-              <div class="settings-field">
-                <label class="field-label" for="s-gear-sys">System Prompt</label>
-                <textarea class="field-control field-textarea" id="s-gear-sys" rows="4"></textarea>
-                <span class="field-helper">Instructs the model how to classify PPE compliance</span>
-              </div>
-              <div class="settings-field" style="border-top:1px solid var(--border)">
-                <label class="field-label" for="s-gear-user">User Prompt</label>
-                <textarea class="field-control field-textarea" id="s-gear-user" rows="2"></textarea>
-                <span class="field-helper">Sent with every frame. Should elicit a Yes/No answer.</span>
+            <!-- Model selector -->
+            <div class="settings-section">
+              <div class="settings-section-header">Active Model</div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label class="field-label" for="s-active-model">Model</label>
+                  <select class="field-control" id="s-active-model"></select>
+                  <span class="field-helper">Switching loads a new GGUF — takes ~30s. Stop any live session first.</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- Weapon prompts -->
-          <div class="settings-section">
-            <div class="settings-section-header weapon-header">
-              <i data-lucide="shield-alert"></i> Weapon Detection — Prompts
-            </div>
-            <div class="settings-grid-full">
-              <div class="settings-field">
-                <label class="field-label" for="s-weapon-sys">System Prompt</label>
-                <textarea class="field-control field-textarea" id="s-weapon-sys" rows="4"></textarea>
-                <span class="field-helper">Instructs the model to look for weapons and threats</span>
-              </div>
-              <div class="settings-field" style="border-top:1px solid var(--border)">
-                <label class="field-label" for="s-weapon-user">User Prompt</label>
-                <textarea class="field-control field-textarea" id="s-weapon-user" rows="2"></textarea>
-                <span class="field-helper">Yes = weapon detected (red). No = safe (green).</span>
+            <!-- Camera selector -->
+            <div class="settings-section">
+              <div class="settings-section-header">Active Camera</div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label class="field-label" for="s-active-camera">Camera</label>
+                  <select class="field-control" id="s-active-camera"></select>
+                  <span class="field-helper">Switches the video feed source.</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- Custom system prompt -->
-          <div class="settings-section">
-            <div class="settings-section-header custom-header">
-              <i data-lucide="terminal"></i> Custom Scene/Object — Default System Prompt
+            <!-- Apply -->
+            <div style="display:flex;gap:10px;padding-bottom:8px;">
+              <button class="btn-save" id="setup-apply-btn" hidden>Apply Setup Changes</button>
             </div>
-            <div class="settings-grid-full">
-              <div class="settings-field">
-                <label class="field-label" for="s-custom-sys">System Prompt</label>
-                <textarea class="field-control field-textarea" id="s-custom-sys" rows="3"></textarea>
-                <span class="field-helper">Applied to all custom sessions. User prompt is entered per-session.</span>
+
+          </div><!-- /settings-sub-setup -->
+
+          <!-- ── Prompts ───────────────────────────────────────────── -->
+          <div class="settings-subpage hidden" id="settings-sub-prompts">
+
+            <!-- Gear prompts -->
+            <div class="settings-section">
+              <div class="settings-section-header gear-header">
+                <i data-lucide="hard-hat"></i> Gear Validation — Prompts
+              </div>
+              <div class="settings-grid-full">
+                <div class="settings-field">
+                  <label class="field-label" for="s-gear-sys">System Prompt</label>
+                  <textarea class="field-control field-textarea" id="s-gear-sys" rows="4"></textarea>
+                  <span class="field-helper">Instructs the model how to classify PPE compliance</span>
+                </div>
+                <div class="settings-field" style="border-top:1px solid var(--border)">
+                  <label class="field-label" for="s-gear-user">User Prompt</label>
+                  <textarea class="field-control field-textarea" id="s-gear-user" rows="2"></textarea>
+                  <span class="field-helper">Sent with every frame. Should elicit a Yes/No answer.</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- Actions -->
-          <div style="display:flex;gap:10px;padding-bottom:8px;">
-            <button class="btn-save" id="settings-save-btn">Save Settings</button>
-            <button class="btn-reset" id="settings-reset-btn">Reset to Defaults</button>
-          </div>
+            <!-- Weapon prompts -->
+            <div class="settings-section">
+              <div class="settings-section-header weapon-header">
+                <i data-lucide="shield-alert"></i> Weapon Detection — Prompts
+              </div>
+              <div class="settings-grid-full">
+                <div class="settings-field">
+                  <label class="field-label" for="s-weapon-sys">System Prompt</label>
+                  <textarea class="field-control field-textarea" id="s-weapon-sys" rows="4"></textarea>
+                  <span class="field-helper">Instructs the model to look for weapons and threats</span>
+                </div>
+                <div class="settings-field" style="border-top:1px solid var(--border)">
+                  <label class="field-label" for="s-weapon-user">User Prompt</label>
+                  <textarea class="field-control field-textarea" id="s-weapon-user" rows="2"></textarea>
+                  <span class="field-helper">Yes = weapon detected (red). No = safe (green).</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom system prompt -->
+            <div class="settings-section">
+              <div class="settings-section-header custom-header">
+                <i data-lucide="scan-eye"></i> Custom Scene/Object — Default System Prompt
+              </div>
+              <div class="settings-grid-full">
+                <div class="settings-field">
+                  <label class="field-label" for="s-custom-sys">System Prompt</label>
+                  <textarea class="field-control field-textarea" id="s-custom-sys" rows="3"></textarea>
+                  <span class="field-helper">Applied to all custom sessions. User prompt is entered per-session.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div style="display:flex;gap:10px;padding-bottom:8px;">
+              <button class="btn-save" id="settings-save-btn">Save Settings</button>
+              <button class="btn-reset" id="settings-reset-btn">Reset to Defaults</button>
+            </div>
+
+          </div><!-- /settings-sub-prompts -->
+
+          <!-- ── General ───────────────────────────────────────────── -->
+          <div class="settings-subpage hidden" id="settings-sub-general">
+
+            <div class="settings-section">
+              <div class="settings-section-header">General Settings</div>
+              <div class="settings-grid">
+
+                <div class="settings-field">
+                  <label class="field-label" for="s-image-size">Image Size</label>
+                  <select class="field-control" id="s-image-size">
+                    <option value="320">320 px</option>
+                    <option value="480">480 px</option>
+                    <option value="640" selected>640 px (default)</option>
+                  </select>
+                  <span class="field-helper">Larger = more accurate, slower</span>
+                </div>
+
+                <div class="settings-field">
+                  <label class="field-label" for="s-num-predict">Max Tokens</label>
+                  <input type="number" class="field-control" id="s-num-predict" value="512" min="64" max="2048" step="64">
+                  <span class="field-helper">Min 500 recommended for Qwen3</span>
+                </div>
+
+                <div class="settings-field">
+                  <label class="field-label" for="s-interval">Frame Interval (s)</label>
+                  <select class="field-control" id="s-interval">
+                    <option value="2">2s</option>
+                    <option value="3" selected>3s (default)</option>
+                    <option value="5">5s</option>
+                  </select>
+                  <span class="field-helper">How often a new frame is analyzed</span>
+                </div>
+
+              </div>
+            </div>
+
+          </div><!-- /settings-sub-general -->
+
+          <!-- ── Alerts ────────────────────────────────────────────── -->
+          <div class="settings-subpage hidden" id="settings-sub-alerts">
+
+            <div class="settings-section">
+              <div class="settings-section-header gear-header">
+                <i data-lucide="hard-hat"></i> Gear Validation — Alert Defaults
+              </div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
+                    <input type="checkbox" id="alert-enabled-default-gear" checked style="accent-color:var(--gear2);width:15px;height:15px;">
+                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  </label>
+                </div>
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label class="field-label" for="alert-on-default-gear">Trigger on</label>
+                  <select class="field-control" id="alert-on-default-gear">
+                    <option value="no" selected>No response (missing gear)</option>
+                    <option value="yes">Yes response</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header weapon-header">
+                <i data-lucide="shield-alert"></i> Weapon Detection — Alert Defaults
+              </div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
+                    <input type="checkbox" id="alert-enabled-default-weapon" checked style="accent-color:var(--weapon2);width:15px;height:15px;">
+                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  </label>
+                </div>
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label class="field-label" for="alert-on-default-weapon">Trigger on</label>
+                  <select class="field-control" id="alert-on-default-weapon">
+                    <option value="yes" selected>Yes response (weapon detected)</option>
+                    <option value="no">No response</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header custom-header">
+                <i data-lucide="scan-eye"></i> Custom Scene/Object — Alert Defaults
+              </div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
+                    <input type="checkbox" id="alert-enabled-default-custom" style="accent-color:var(--custom2);width:15px;height:15px;">
+                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  </label>
+                </div>
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label class="field-label" for="alert-on-default-custom">Trigger on</label>
+                  <select class="field-control" id="alert-on-default-custom">
+                    <option value="yes" selected>Yes response</option>
+                    <option value="no">No response</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header">Sound</div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
+                    <input type="checkbox" id="alert-sound-muted" style="accent-color:var(--gear2);width:15px;height:15px;">
+                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Mute alert sound</span>
+                  </label>
+                  <span class="field-helper">When on, no audio plays on alert. The card still flashes.</span>
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /settings-sub-alerts -->
 
         </div>
       </div>
@@ -575,21 +665,33 @@
 
   </div><!-- /app -->
 
-  <!-- Model switch overlay -->
-  <div id="model-switch-overlay" hidden>
-    <div class="model-switch-card">
-      <div class="model-switch-spinner"></div>
-      <div id="model-switch-msg">Switching model…</div>
+  <!-- Setup confirm modal -->
+  <div id="setup-confirm-overlay" hidden>
+    <div class="setup-confirm-card">
+      <div id="setup-confirm-body"></div>
+      <div id="setup-confirm-actions">
+        <button class="btn-reset" id="setup-confirm-cancel">Cancel</button>
+        <button class="btn-save" id="setup-confirm-ok">Confirm</button>
+      </div>
     </div>
   </div>
 
   <div id="settings-toast">✓ Settings saved</div>
-  <div id="model-toast"></div>
 
-  <script src="/static/js/api.js"></script>
-  <script src="/static/js/state.js"></script>
-  <script src="/static/js/render.js"></script>
-  <script src="/static/js/ui.js"></script>
+  <script src="/static/js/core/dom.js"></script>
+  <script src="/static/js/core/fetch.js"></script>
+  <script src="/static/js/core/state.js"></script>
+  <script src="/static/js/core/constants.js"></script>
+  <script src="/static/js/features/results.js"></script>
+  <script src="/static/js/features/tabs.js"></script>
+  <script src="/static/js/features/poll.js"></script>
+  <script src="/static/js/features/home.js"></script>
+  <script src="/static/js/features/live.js"></script>
+  <script src="/static/js/features/settings.js"></script>
+  <script src="/static/js/features/model.js"></script>
+  <script src="/static/js/features/camera.js"></script>
+  <script src="/static/js/features/setup.js"></script>
+  <script src="/static/js/main.js"></script>
 </body>
 
 </html>

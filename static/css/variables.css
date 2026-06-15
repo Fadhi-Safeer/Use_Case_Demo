@@ -1,60 +1,69 @@
 :root {
   /* ── Backgrounds ───────────────────────────────── */
-  --bg0:    #060a10;
-  --bg1:    #090e18;
-  --bg2:    #0e1520;
-  --bg3:    #152030;
-  --border: #1a2535;
-  --border2:#243448;
+  --bg0:    #060910;
+  --bg1:    #0a0f1a;
+  --bg2:    #101926;
+  --bg3:    #182334;
+  --border: #1d2a3d;
+  --border2:#2b3c53;
 
   /* ── Text ──────────────────────────────────────── */
-  --text:   #c5cdd9;
-  --text2:  #68788d;
-  --text3:  #384f65;
+  --text:   #ccd5e3;
+  --text2:  #7488a1;
+  --text3:  #46586f;
+
+  /* ── HUD accent (cyan) ─────────────────────────── */
+  --hud:        #4fd8ff;
+  --hud2:       #1fa9d6;
+  --hud-dim:    rgba(79, 216, 255, 0.07);
+  --hud-border: rgba(79, 216, 255, 0.30);
+  --hud-glow:   rgba(79, 216, 255, 0.20);
+  --hud-grad:   linear-gradient(135deg, #4fd8ff 0%, #1fa9d6 100%);
+  --hud-grad-h: linear-gradient(90deg,  #4fd8ff 0%, #1fa9d6 100%);
 
   /* ── Gear (green) ──────────────────────────────── */
-  --gear:        #39ff8a;
-  --gear2:       #20c060;
-  --gear-dim:    rgba(32, 192, 96, 0.07);
-  --gear-border: rgba(57, 255, 138, 0.30);
-  --gear-glow:   rgba(57, 255, 138, 0.18);
-  --gear-grad:   linear-gradient(135deg, #39ff8a 0%, #20c060 100%);
-  --gear-grad-h: linear-gradient(90deg,  #39ff8a 0%, #20c060 100%);
+  --gear:        #34e88a;
+  --gear2:       #1fb567;
+  --gear-dim:    rgba(31, 181, 103, 0.08);
+  --gear-border: rgba(52, 232, 138, 0.32);
+  --gear-glow:   rgba(52, 232, 138, 0.20);
+  --gear-grad:   linear-gradient(135deg, #4dffa3 0%, #1fb567 100%);
+  --gear-grad-h: linear-gradient(90deg,  #4dffa3 0%, #1fb567 100%);
 
   /* ── Weapon (red) ──────────────────────────────── */
-  --weapon:        #ff4545;
-  --weapon2:       #ef4444;
-  --weapon-dim:    rgba(239, 68, 68, 0.07);
-  --weapon-border: rgba(255, 69, 69, 0.30);
-  --weapon-glow:   rgba(255, 69, 69, 0.18);
-  --weapon-grad:   linear-gradient(135deg, #ff6b6b 0%, #ef4444 100%);
-  --weapon-grad-h: linear-gradient(90deg,  #ff6b6b 0%, #ef4444 100%);
+  --weapon:        #ff5c5c;
+  --weapon2:       #e8453f;
+  --weapon-dim:    rgba(232, 69, 63, 0.08);
+  --weapon-border: rgba(255, 92, 92, 0.32);
+  --weapon-glow:   rgba(255, 92, 92, 0.20);
+  --weapon-grad:   linear-gradient(135deg, #ff7a7a 0%, #e8453f 100%);
+  --weapon-grad-h: linear-gradient(90deg,  #ff7a7a 0%, #e8453f 100%);
 
   /* ── Custom (violet-blue) ──────────────────────── */
-  --custom:        #a78bfa;
-  --custom2:       #7c3aed;
-  --custom-dim:    rgba(167, 139, 250, 0.07);
-  --custom-border: rgba(167, 139, 250, 0.30);
-  --custom-glow:   rgba(167, 139, 250, 0.18);
-  --custom-grad:   linear-gradient(135deg, #a78bfa 0%, #3b82f6 100%);
-  --custom-grad-h: linear-gradient(90deg,  #a78bfa 0%, #3b82f6 100%);
+  --custom:        #b39bfb;
+  --custom2:       #8257f2;
+  --custom-dim:    rgba(130, 87, 242, 0.08);
+  --custom-border: rgba(179, 155, 251, 0.32);
+  --custom-glow:   rgba(179, 155, 251, 0.20);
+  --custom-grad:   linear-gradient(135deg, #b39bfb 0%, #5b8cf7 100%);
+  --custom-grad-h: linear-gradient(90deg,  #b39bfb 0%, #5b8cf7 100%);
 
   /* ── Result states ─────────────────────────────── */
-  --pass:        #39ff8a;
-  --pass2:       #20c060;
-  --pass-dim:    rgba(57, 255, 138, 0.06);
-  --pass-border: rgba(57, 255, 138, 0.28);
-  --pass-grad:   linear-gradient(135deg, rgba(57,255,138,0.10) 0%, rgba(32,192,96,0.02) 70%);
+  --pass:        #34e88a;
+  --pass2:       #1fb567;
+  --pass-dim:    rgba(52, 232, 138, 0.07);
+  --pass-border: rgba(52, 232, 138, 0.30);
+  --pass-grad:   linear-gradient(135deg, rgba(52,232,138,0.10) 0%, rgba(31,181,103,0.02) 70%);
 
-  --fail:        #ff4545;
-  --fail2:       #ef4444;
-  --fail-dim:    rgba(255, 69, 69, 0.06);
-  --fail-border: rgba(255, 69, 69, 0.28);
-  --fail-grad:   linear-gradient(135deg, rgba(255,69,69,0.10) 0%, rgba(239,68,68,0.02) 70%);
+  --fail:        #ff5c5c;
+  --fail2:       #e8453f;
+  --fail-dim:    rgba(255, 92, 92, 0.07);
+  --fail-border: rgba(255, 92, 92, 0.30);
+  --fail-grad:   linear-gradient(135deg, rgba(255,92,92,0.10) 0%, rgba(232,69,63,0.02) 70%);
 
-  --amber:     #f59e0b;
-  --amber-dim: rgba(245, 158, 11, 0.07);
-  --amber-border: rgba(245, 158, 11, 0.28);
+  --amber:     #f6a423;
+  --amber-dim: rgba(246, 164, 35, 0.08);
+  --amber-border: rgba(246, 164, 35, 0.30);
 
   /* ── Misc ──────────────────────────────────────── */
   --radius:    6px;
@@ -65,5 +74,9 @@
   --font-mono: 'JetBrains Mono', monospace;
   --font-logo: 'Rajdhani', sans-serif;
 
-  --nav-h: 58px;
+  --nav-h: 68px;
+
+  /* ── App shell background ──────────────────────── */
+  --shell-grad: linear-gradient(160deg, #070c14 0%, #0b1019 60%, #07090f 100%);
+  --nav-bg: rgba(10, 15, 25, 0.94);
 }

@@ -12,13 +12,15 @@ from fastapi.staticfiles import StaticFiles
 
 from api import state
 from api.camera import start_camera
-from api.constants import APP_HOST, APP_PORT
-from api.model_manager import ModelManager, load_catalog, read_state_file, write_state_file
-from api.routes.analyze import router as analyze_router
+from api.config import APP_HOST, APP_PORT
+from api.inference.manager import ModelManager, load_catalog, read_state_file, write_state_file
+from api.routes.camera import router as camera_router
 from api.routes.feed import router as feed_router
 from api.routes.improve import router as improve_router
 from api.routes.model import router as model_router
+from api.routes.sessions import router as sessions_router
 from api.routes.settings import router as settings_router
+from api.routes.status import router as status_router
 
 BASE_DIR = Path(__file__).parent
 
@@ -60,10 +62,12 @@ app = FastAPI(title="Robomy Live VLM", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 app.include_router(feed_router)
-app.include_router(analyze_router)
+app.include_router(sessions_router)
+app.include_router(status_router)
 app.include_router(improve_router)
 app.include_router(settings_router)
 app.include_router(model_router)
+app.include_router(camera_router)
 
 
 @app.get("/")
