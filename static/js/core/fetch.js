@@ -59,6 +59,14 @@ async function postActiveModel(model_id) {
   return postJSON('/settings/model', { model_id });
 }
 
+async function fetchModelParams(model_id) {
+  return getJSON('/settings/model-params?model_id=' + encodeURIComponent(model_id));
+}
+
+async function postModelParams(model_id, params) {
+  return postJSON('/settings/model-params', { model_id, params });
+}
+
 async function fetchActiveCamera() {
   return getJSON('/settings/camera');
 }

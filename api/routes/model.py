@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from api import state
 from api.inference.manager import write_state_file
+from api.model_params import allowed_keys, get_params, set_params
 from api.routes._envelope import active_envelope, switch_result
 
 router = APIRouter()
@@ -40,3 +41,42 @@ async def post_model(data: dict):
     else:
         cfg = mm.active_config() if mm.active_id else {}
         return JSONResponse(switch_result(False, mm.active_id, msg, active_label=cfg.get("label", "")))
+
+
+@router.get("/settings/model-params")
+def get_model_params(model_id: str = ""):
+    mm = state.model_manager
+    if mm is None:
+        return JSONResponse({"runtime": "gguf", "params": {}, "allowed_keys": []})
+    mid = model_id or mm.active_id
+    if mid not in mm.catalog:
+        return JSONResponse({"error": f"unknown model_id {mid!r}"}, status_code=400)
+    runtime = mm.catalog[mid].get("runtime", "gguf")
+    return JSONResponse({
+        "model_id":     mid,
+        "runtime":      runtime,
+        "params":       get_params(mid),
+        "allowed_keys": sorted(allowed_keys(mid)),
+    })
+
+
+@router.post("/settings/model-params")
+async def post_model_params(data: dict):
+    mm = state.model_manager
+    if mm is None:
+        return JSONResponse({"status": "error", "message": "Model manager not initialised"}, status_code=503)
+
+    if state.live_mode_running:
+        return JSONResponse({"error": "stop live session first"}, status_code=409)
+
+    model_id = (data.get("model_id") or "").strip() or mm.active_id
+    if model_id not in mm.catalog:
+        return JSONResponse({"status": "error", "message": f"unknown model_id {model_id!r}"}, status_code=400)
+
+    partial = data.get("params") or {}
+    try:
+        merged = set_params(model_id, partial)
+    except ValueError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+
+    return JSONResponse({"status": "ok", "model_id": model_id, "params": merged})

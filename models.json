@@ -1,6 +1,7 @@
 {
   "qwen3-vl-2b": {
     "label": "Qwen3-VL 2B (Q4_K_M)",
+    "runtime": "gguf",
     "folder": "Qwen3VL-2B",
     "main_gguf": "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
     "mmproj_gguf": "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
@@ -15,6 +16,29 @@
     "think_regex": "<think>.*?</think>",
     "num_predict_default": 512,
     "max_image_size_default": 320,
-    "chat_template_override": null
+    "chat_template_override": null,
+    "params": {
+      "num_predict": 512,
+      "image_size": 320
+    }
+  },
+  "qwen3-vl-2b-trt": {
+    "label": "Qwen3-VL 2B (TensorRT)",
+    "runtime": "trt",
+    "host": "127.0.0.1",
+    "port": 8081,
+    "cwd": "/home/orin_nano/Fadhi/tensorRT_converter",
+    "launch": ["/usr/bin/python3", "-m", "vlm_server", "--host", "127.0.0.1", "--port", "8081"],
+    "env": {
+      "ENGINE_DIR": "/home/orin_nano/Fadhi/resources/model/Qwen/convertion_models/Qwen3-VL-2B-Instruct/engines",
+      "VISUAL_ENGINE_DIR": "/home/orin_nano/Fadhi/resources/model/Qwen/convertion_models/Qwen3-VL-2B-Instruct/engines/visual"
+    },
+    "params": {
+      "max_tokens": 128,
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": 50,
+      "image_size": 320
+    }
   }
 }

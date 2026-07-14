@@ -1,24 +1,33 @@
+import base64
+
 import httpx
 from api.inference.backend import chat_completion
+from api.inference import trt_client
 from api.config import cfg
+from api.model_params import get_params
+
+
+def _active_mm():
+    from api import state
+    return state.model_manager
 
 
 def _active_cfg() -> dict:
-    from api import state
-    mm = state.model_manager
+    mm = _active_mm()
     if mm and mm.active_id:
         return mm.active_config()
     # Fallback when model_manager not yet initialised (e.g. during startup)
     return {
+        "runtime":       "gguf",
         "system_prefix": "/no_think",
         "stop_tokens":   ["<|im_end|>", "<|endoftext|>", "</s>"],
         "think_regex":   "<think>.*?</think>",
+        "params":        {"num_predict": 512},
     }
 
 
 def _think_pattern():
-    from api import state
-    mm = state.model_manager
+    mm = _active_mm()
     if mm and mm.active_id:
         return mm.think_pattern()
     import re
@@ -33,11 +42,11 @@ def _prepend_prefix(system_prompt: str, prefix: str) -> str:
     return f"{prefix} {system_prompt}" if system_prompt else prefix
 
 
-async def query(frame_b64: str, prompt: str, system_prompt: str = None) -> str:
-    num_predict = int(cfg("num_predict"))
+async def _query_gguf(acfg: dict, frame_jpg: bytes, prompt: str, system_prompt: str) -> str:
+    num_predict = get_params().get("num_predict", int(cfg("num_predict")))
+    frame_b64 = base64.b64encode(frame_jpg).decode("utf-8")
     image_url = f"data:image/jpeg;base64,{frame_b64}"
 
-    acfg = _active_cfg()
     sys_content = system_prompt if system_prompt is not None else ""
     sys_content = _prepend_prefix(sys_content, acfg.get("system_prefix", ""))
 
@@ -78,3 +87,20 @@ async def query(frame_b64: str, prompt: str, system_prompt: str = None) -> str:
     if pat:
         text = pat.sub("", text)
     return text.strip()
+
+
+async def _query_trt(acfg: dict, frame_jpg: bytes, prompt: str, system_prompt: str) -> str:
+    mm = _active_mm()
+    base_url = mm.base_url()
+    params = get_params()
+    text = await trt_client.infer(base_url, frame_jpg, prompt, params,
+                                   system_prompt=system_prompt or "")
+    return text.strip()
+
+
+async def query(frame_jpg: bytes, prompt: str, system_prompt: str = None) -> str:
+    """frame_jpg: resized JPEG bytes (already sized per active model's image_size)."""
+    acfg = _active_cfg()
+    if acfg.get("runtime", "gguf") == "trt":
+        return await _query_trt(acfg, frame_jpg, prompt, system_prompt)
+    return await _query_gguf(acfg, frame_jpg, prompt, system_prompt)

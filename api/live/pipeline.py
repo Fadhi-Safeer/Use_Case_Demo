@@ -8,7 +8,8 @@ from api import state
 from api.config import cfg
 from api.inference.client import query
 from api.live.history import _find_history_entry, _insert_history_entry, _now_hms, _record_latency
-from api.utils.imaging import encode_b64
+from api.model_params import get_params
+from api.utils.imaging import encode_b64, encode_bytes
 
 log = logging.getLogger(__name__)
 
@@ -144,12 +145,12 @@ async def _consumer(queue: asyncio.Queue):
         async with state.processing_lock:
             t0 = time.time()
             try:
-                w         = int(cfg("max_image_size"))
-                h         = w * 9 // 16
-                frame_b64 = encode_b64(item.frame_jpg, size=(w, h))
-                thumb_b64 = encode_b64(item.frame_jpg, size=(96, 64), quality=25)
+                w          = int(get_params().get("image_size", cfg("max_image_size")))
+                h          = w * 9 // 16
+                frame_jpg  = encode_bytes(item.frame_jpg, size=(w, h))
+                thumb_b64  = encode_b64(item.frame_jpg, size=(96, 64), quality=25)
 
-                result    = await query(frame_b64, item.prompt, system_prompt=item.system_prompt)
+                result    = await query(frame_jpg, item.prompt, system_prompt=item.system_prompt)
                 elapsed    = round(time.time() - t0, 1)
                 latency_ms = int((time.monotonic() - item.capture_ts) * 1000)
                 _record_latency(latency_ms)

@@ -1,6 +1,7 @@
 import asyncio
 import atexit
 import logging
+import os
 import re
 import signal
 import subprocess
@@ -39,6 +40,21 @@ class ModelManager:
 
     def active_config(self) -> dict:
         return self.catalog[self.active_id]
+
+    def active_runtime(self) -> str:
+        if not self.active_id:
+            return "gguf"
+        return self.catalog[self.active_id].get("runtime", "gguf")
+
+    def base_url(self, model_id: str | None = None) -> str:
+        """Inference base URL for a model (defaults to the active model)."""
+        mid = model_id or self.active_id
+        cfg = self.catalog[mid]
+        if cfg.get("runtime", "gguf") == "trt":
+            host = cfg.get("host", "127.0.0.1")
+            port = cfg.get("port", 8081)
+            return f"http://{host}:{port}"
+        return LLAMA_SERVER_URL
 
     def available(self) -> list[dict]:
         return catalog_utils.available(self.catalog)
@@ -80,26 +96,57 @@ class ModelManager:
 
         return argv
 
+    def _validate(self, model_id: str) -> None:
+        """Validate a model entry can plausibly launch, before touching the
+        running process. Raises FileNotFoundError/ValueError on problems."""
+        cfg = self.catalog[model_id]
+        if cfg.get("runtime", "gguf") == "trt":
+            cwd = Path(cfg["cwd"])
+            if not cwd.is_dir():
+                raise FileNotFoundError(f"TRT cwd not found: {cwd}")
+            for name in ("ENGINE_DIR", "VISUAL_ENGINE_DIR"):
+                p = Path(cfg.get("env", {}).get(name, ""))
+                if not p.is_dir():
+                    raise FileNotFoundError(f"{name} not found: {p}")
+        else:
+            self.build_argv(model_id)  # raises on bad chat_template_override
+
     async def start(self, model_id: str) -> None:
         if model_id not in self.catalog:
             raise ValueError(f"Unknown model id: {model_id!r}")
-        argv = self.build_argv(model_id)
-        log.info("Starting llama-server: %s", " ".join(argv))
-        self.proc = subprocess.Popen(
-            argv,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        ok = await self._wait_healthy(_HEALTH_TIMEOUT)
+        cfg = self.catalog[model_id]
+        runtime = cfg.get("runtime", "gguf")
+
+        if runtime == "trt":
+            argv = cfg["launch"]
+            env = {**os.environ, **cfg.get("env", {})}
+            log.info("Starting vlm_server (TRT): %s", " ".join(argv))
+            self.proc = subprocess.Popen(
+                argv,
+                cwd=cfg["cwd"],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            argv = self.build_argv(model_id)
+            log.info("Starting llama-server: %s", " ".join(argv))
+            self.proc = subprocess.Popen(
+                argv,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+        ok = await self._wait_healthy(_HEALTH_TIMEOUT, self.base_url(model_id))
         if not ok:
             self.proc.kill()
             self.proc = None
             raise RuntimeError(
-                f"llama-server failed to become healthy within {_HEALTH_TIMEOUT}s "
-                f"for model {model_id!r}"
+                f"{runtime} server failed to become healthy within "
+                f"{_HEALTH_TIMEOUT}s for model {model_id!r}"
             )
         self.active_id = model_id
-        log.info("llama-server ready (model=%s)", model_id)
+        log.info("%s server ready (model=%s)", runtime, model_id)
 
     async def stop(self, timeout: float = 10) -> None:
         if self.proc is None:
@@ -121,9 +168,9 @@ class ModelManager:
         async with self.lock:
             previous_id = self.active_id
 
-            # Validate build_argv before touching the running process
+            # Validate before touching the running process
             try:
-                self.build_argv(new_id)
+                self._validate(new_id)
             except (FileNotFoundError, ValueError) as exc:
                 return False, str(exc)
 
@@ -147,12 +194,12 @@ class ModelManager:
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
-    async def _wait_healthy(self, timeout: float) -> bool:
+    async def _wait_healthy(self, timeout: float, base_url: str) -> bool:
         deadline = time.monotonic() + timeout
         async with httpx.AsyncClient() as client:
             while time.monotonic() < deadline:
                 try:
-                    r = await client.get(f"{LLAMA_SERVER_URL}/health", timeout=2.0)
+                    r = await client.get(f"{base_url}/health", timeout=2.0)
                     if r.status_code == 200:
                         return True
                 except Exception:

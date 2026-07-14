@@ -174,5 +174,8 @@ async function _onSetupConfirm(ctx) {
 
 function _onSetupClose() {
   document.getElementById('setup-confirm-overlay').hidden = true;
-  Promise.all([loadModelSelector(), loadCameraSelector()]).then(_refreshApplyButton);
+  Promise.all([loadModelSelector(), loadCameraSelector()]).then(() => {
+    _refreshApplyButton();
+    loadModelParamsIntoForm(_currentModelId);
+  });
 }

@@ -20,7 +20,10 @@ function init() {
   });
 
   // Model selector
-  loadModelSelector().then(_refreshApplyButton);
+  loadModelSelector().then(() => {
+    _refreshApplyButton();
+    loadModelParamsIntoForm(_currentModelId);
+  });
 
   // Camera selector
   loadCameraSelector().then(_refreshApplyButton);

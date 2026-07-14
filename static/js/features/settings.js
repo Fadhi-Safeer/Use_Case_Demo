@@ -13,8 +13,6 @@ let _alertDefaults = {
 
 function loadSettingsIntoForm(data) {
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
-  set('s-image-size',    data.max_image_size    || 320);
-  set('s-num-predict',   data.num_predict       || 512);
   set('s-interval',      data.frame_interval    || 3);
   set('s-gear-sys',      data.gear_system_prompt   || '');
   set('s-gear-user',     data.gear_user_prompt     || '');
@@ -62,6 +60,51 @@ function _applyAlertDefaultsToSessionControls() {
   });
 }
 
+// ── Per-model params (Image Size, Max Tokens, TRT sampling) ────────────────────
+// Only the active model's fields render; keyed by models.json `params` dict.
+const _paramFieldMap = {
+  image_size:  { id: 's-image-size',  parse: v => parseInt(v) },
+  num_predict: { id: 's-num-predict', parse: v => parseInt(v) },
+  max_tokens:  { id: 's-max-tokens',  parse: v => parseInt(v) },
+  temperature: { id: 's-temperature', parse: v => parseFloat(v) },
+  top_p:       { id: 's-top-p',       parse: v => parseFloat(v) },
+  top_k:       { id: 's-top-k',       parse: v => parseInt(v) },
+};
+let _currentParamsModelId = '';
+let _currentParamsAllowed = new Set();
+
+async function loadModelParamsIntoForm(modelId) {
+  if (!modelId) return;
+  try {
+    const data = await fetchModelParams(modelId);
+    const allowed = new Set(data.allowed_keys || []);
+    document.querySelectorAll('#s-model-params-grid [data-param-key]').forEach(field => {
+      field.style.display = allowed.has(field.dataset.paramKey) ? '' : 'none';
+    });
+    Object.entries(data.params || {}).forEach(([key, val]) => {
+      const map = _paramFieldMap[key];
+      const el = map && document.getElementById(map.id);
+      if (el) el.value = val;
+    });
+    const labelEl = document.getElementById('s-model-params-label');
+    if (labelEl) labelEl.textContent = data.runtime === 'trt' ? '(TensorRT)' : '(GGUF)';
+    _currentParamsModelId = data.model_id || modelId;
+    _currentParamsAllowed = allowed;
+  } catch (_) {}
+}
+
+async function saveModelParams() {
+  if (!_currentParamsModelId) return;
+  const params = {};
+  _currentParamsAllowed.forEach(key => {
+    const map = _paramFieldMap[key];
+    const el = map && document.getElementById(map.id);
+    if (el) params[key] = map.parse(el.value);
+  });
+  if (Object.keys(params).length === 0) return;
+  await postModelParams(_currentParamsModelId, params);
+}
+
 function loadPromptPreviews(data) {
   const gp = document.getElementById('gear-prompt-preview');
   const wp = document.getElementById('weapon-prompt-preview');
@@ -72,8 +115,6 @@ function loadPromptPreviews(data) {
 async function saveSettings() {
   const val = id => document.getElementById(id).value;
   const payload = {
-    max_image_size:        parseInt(val('s-image-size')),
-    num_predict:           parseInt(val('s-num-predict')),
     frame_interval:        parseFloat(val('s-interval')),
     gear_system_prompt:    val('s-gear-sys'),
     gear_user_prompt:      val('s-gear-user'),
@@ -91,6 +132,7 @@ async function saveSettings() {
 
   try {
     const data = await postSettings(payload);
+    await saveModelParams();
     loadPromptPreviews(data);
     _updateAlertDefaultsFromSettings(data);
     showToast();
