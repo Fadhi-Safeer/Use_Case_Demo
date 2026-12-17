@@ -10,8 +10,8 @@ echo "[1/3] Freeing RAM..."
 sudo systemctl stop gdm3 snapd ModemManager bluetooth 2>/dev/null
 sudo systemctl stop ollama 2>/dev/null
 pkill -f ollama 2>/dev/null
-pkill -f vscode-server 2>/dev/null
-pkill -f "server/node" 2>/dev/null
+#pkill -f vscode-server 2>/dev/null   # disabled: kills VS Code terminal running this script
+#pkill -f "server/node" 2>/dev/null   # disabled: VS Code server's node process
 pkill -f gnome-software 2>/dev/null
 pkill -f gnome-shell 2>/dev/null
 pkill -f evolution-alarm 2>/dev/null
@@ -39,6 +39,6 @@ echo "[2/3] Setting max power mode..."
 sudo jetson_clocks 2>/dev/null
 
 echo "[3/3] Starting web server (llama-server launched by FastAPI)..."
-source ~/Fadhi/Use_Case_Demo/venv/bin/activate
-cd ~/Fadhi/Use_Case_Demo
+source ~/Fadhi/VLM_Projects/Use_Case_Demo/venv/bin/activate
+cd ~/Fadhi/VLM_Projects/Use_Case_Demo
 python main.py

@@ -2,8 +2,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from api import state
-from api.inference.manager import write_state_file
-from api.model_params import allowed_keys, get_params, set_params
+from api.inference.manager import runtime_of, write_state_file
+from api.model_params import allowed_keys, get_params, reset_params, set_params
 from api.routes._envelope import active_envelope, switch_result
 
 router = APIRouter()
@@ -51,7 +51,7 @@ def get_model_params(model_id: str = ""):
     mid = model_id or mm.active_id
     if mid not in mm.catalog:
         return JSONResponse({"error": f"unknown model_id {mid!r}"}, status_code=400)
-    runtime = mm.catalog[mid].get("runtime", "gguf")
+    runtime = runtime_of(mm.catalog, mid)
     return JSONResponse({
         "model_id":     mid,
         "runtime":      runtime,
@@ -73,9 +73,11 @@ async def post_model_params(data: dict):
     if model_id not in mm.catalog:
         return JSONResponse({"status": "error", "message": f"unknown model_id {model_id!r}"}, status_code=400)
 
-    partial = data.get("params") or {}
     try:
-        merged = set_params(model_id, partial)
+        if data.get("reset"):
+            merged = reset_params(model_id)
+        else:
+            merged = set_params(model_id, data.get("params") or {})
     except ValueError as exc:
         return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
 

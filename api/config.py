@@ -1,3 +1,5 @@
+import json
+import logging
 from pathlib import Path
 
 # ── Infrastructure constants ────────────────────────────────────────────────
@@ -7,6 +9,7 @@ APP_HOST          = "0.0.0.0"
 APP_PORT          = 8000
 INFERENCE_TIMEOUT = 30
 MODELS_JSON       = Path(__file__).parent.parent / "models.json"
+SETTINGS_FILE     = Path(__file__).parent.parent / "state" / "settings.json"
 
 # ── Alert thresholds ─────────────────────────────────────────────────────────
 
@@ -67,6 +70,27 @@ _settings = {
     "alert_on_default_weapon":      "yes",
     "alert_on_default_custom":      "yes",
     "alert_sound_muted":            False,
+    # Alert sensitivity (applied to AlertManager at /start_live)
+    "alert_consecutive_threshold":  ALERT_CONSECUTIVE_THRESHOLD,
+    "alert_max_gap_seconds":        ALERT_MAX_GAP_SECONDS,
+    # Detector pipeline (global engine settings; saved only via /settings/pipeline after a health check)
+    "detector_device":              "cpu",          # "cpu" | "gpu"
+    "detector_model":               "yolov8n",      # "yolov8n" | "yolo26n"
+    "detector_conf":                0.40,
+    "detector_max_boxes":           0,          # 0 = judge every detection (highest confidence first), capped at 10
+    # Detector pipeline (per use case)
+    "pipeline_gear":                "vlm_only",     # "vlm_only" | "detector_vlm"
+    "pipeline_weapon":              "vlm_only",
+    "pipeline_custom":              "vlm_only",
+    "detector_classes_gear":        ["person"],
+    "detector_classes_weapon":      ["person"],
+    "detector_classes_custom":      ["person"],
+    "crop_mode_gear":               "union",        # "none" | "union" | "independent"
+    "crop_mode_weapon":             "union",
+    "crop_mode_custom":             "union",
+    "crop_padding_gear":            "context",      # "tight" | "context"
+    "crop_padding_weapon":          "context",
+    "crop_padding_custom":          "context",
 }
 
 
@@ -76,6 +100,37 @@ def cfg(key):
 
 def update_cfg(key, value):
     _settings[key] = value
+
+
+def load_persisted_settings() -> None:
+    """Overlay state/settings.json onto _settings. Any failure → keep built-in defaults."""
+    try:
+        data = json.loads(SETTINGS_FILE.read_text())
+    except Exception:
+        return
+    if not isinstance(data, dict):
+        return
+    for key, value in data.items():
+        if key not in _settings:
+            continue
+        default = _settings[key]
+        if isinstance(default, bool):
+            ok = isinstance(value, bool)
+        elif isinstance(default, (int, float)):
+            ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+        else:
+            ok = isinstance(value, type(default))
+        if ok:
+            _settings[key] = value
+        else:
+            logging.getLogger(__name__).warning("settings.json: ignoring bad value for %s", key)
+
+
+def save_persisted_settings(keys) -> None:
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SETTINGS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({k: _settings[k] for k in keys}, indent=2))
+    tmp.replace(SETTINGS_FILE)
 
 
 # ── Use-case map ─────────────────────────────────────────────────────────────
@@ -97,3 +152,8 @@ _USE_CASES = {
         "fixed_user": False,  # user prompt comes from request body
     },
 }
+
+
+# ── Persisted overrides (must run after _settings is defined) ───────────────
+
+load_persisted_settings()

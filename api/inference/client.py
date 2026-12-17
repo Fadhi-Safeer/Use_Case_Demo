@@ -3,6 +3,7 @@ import base64
 import httpx
 from api.inference.backend import chat_completion
 from api.inference import trt_client
+from api.inference.manager import EXTERNAL_RUNTIMES, runtime_of
 from api.config import cfg
 from api.model_params import get_params
 
@@ -12,17 +13,22 @@ def _active_mm():
     return state.model_manager
 
 
+def _active_runtime() -> str:
+    mm = _active_mm()
+    if mm and mm.active_id:
+        return runtime_of(mm.catalog, mm.active_id)
+    return "gguf"
+
+
 def _active_cfg() -> dict:
     mm = _active_mm()
     if mm and mm.active_id:
         return mm.active_config()
     # Fallback when model_manager not yet initialised (e.g. during startup)
     return {
-        "runtime":       "gguf",
         "system_prefix": "/no_think",
         "stop_tokens":   ["<|im_end|>", "<|endoftext|>", "</s>"],
         "think_regex":   "<think>.*?</think>",
-        "params":        {"num_predict": 512},
     }
 
 
@@ -89,7 +95,7 @@ async def _query_gguf(acfg: dict, frame_jpg: bytes, prompt: str, system_prompt: 
     return text.strip()
 
 
-async def _query_trt(acfg: dict, frame_jpg: bytes, prompt: str, system_prompt: str) -> str:
+async def _query_trt(frame_jpg: bytes, prompt: str, system_prompt: str) -> str:
     mm = _active_mm()
     base_url = mm.base_url()
     params = get_params()
@@ -100,7 +106,6 @@ async def _query_trt(acfg: dict, frame_jpg: bytes, prompt: str, system_prompt: s
 
 async def query(frame_jpg: bytes, prompt: str, system_prompt: str = None) -> str:
     """frame_jpg: resized JPEG bytes (already sized per active model's image_size)."""
-    acfg = _active_cfg()
-    if acfg.get("runtime", "gguf") == "trt":
-        return await _query_trt(acfg, frame_jpg, prompt, system_prompt)
-    return await _query_gguf(acfg, frame_jpg, prompt, system_prompt)
+    if _active_runtime() in EXTERNAL_RUNTIMES:      # "trt" and "hf" share the /infer contract
+        return await _query_trt(frame_jpg, prompt, system_prompt)
+    return await _query_gguf(_active_cfg(), frame_jpg, prompt, system_prompt)

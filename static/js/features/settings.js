@@ -29,6 +29,11 @@ function loadSettingsIntoForm(data) {
   set('alert-on-default-weapon', data.alert_on_default_weapon || DEFAULTS.alert_on_default_weapon);
   set('alert-on-default-custom', data.alert_on_default_custom || DEFAULTS.alert_on_default_custom);
   setChecked('alert-sound-muted', data.alert_sound_muted ?? DEFAULTS.alert_sound_muted);
+  set('s-alert-threshold', data.alert_consecutive_threshold ?? DEFAULTS.alert_consecutive_threshold);
+  set('s-alert-gap',       data.alert_max_gap_seconds       ?? DEFAULTS.alert_max_gap_seconds);
+  set('s-display-width',   data.display_max_width    ?? DEFAULTS.display_max_width);
+  set('s-display-quality', data.display_jpeg_quality ?? DEFAULTS.display_jpeg_quality);
+  set('s-display-fps',     data.display_fps_cap      ?? DEFAULTS.display_fps_cap);
   _updateAlertDefaultsFromSettings(data);
   _applyAlertDefaultsToSessionControls();
 
@@ -87,7 +92,7 @@ async function loadModelParamsIntoForm(modelId) {
       if (el) el.value = val;
     });
     const labelEl = document.getElementById('s-model-params-label');
-    if (labelEl) labelEl.textContent = data.runtime === 'trt' ? '(TensorRT)' : '(GGUF)';
+    if (labelEl) labelEl.textContent = ({ trt: '(TensorRT)', hf: '(Transformers)' }[data.runtime] || '(GGUF)');
     _currentParamsModelId = data.model_id || modelId;
     _currentParamsAllowed = allowed;
   } catch (_) {}
@@ -99,10 +104,24 @@ async function saveModelParams() {
   _currentParamsAllowed.forEach(key => {
     const map = _paramFieldMap[key];
     const el = map && document.getElementById(map.id);
-    if (el) params[key] = map.parse(el.value);
+    if (!el) return;
+    const parsed = map.parse(el.value);
+    if (Number.isNaN(parsed)) {
+      throw new Error(`${map.id.replace('s-', '').replace(/-/g, ' ')} must be a number`);
+    }
+    params[key] = parsed;
   });
   if (Object.keys(params).length === 0) return;
-  await postModelParams(_currentParamsModelId, params);
+  const res = await postModelParams(_currentParamsModelId, params);
+  if (res.status === 'error' || res.error) {
+    throw new Error(res.message || res.error || 'Failed to save model params');
+  }
+}
+
+async function resetModelParamsToDefaults() {
+  if (!_currentParamsModelId) return;
+  await postModelParams(_currentParamsModelId, null, /* reset */ true);
+  await loadModelParamsIntoForm(_currentParamsModelId);
 }
 
 function loadPromptPreviews(data) {
@@ -128,6 +147,11 @@ async function saveSettings() {
     alert_on_default_weapon:      val('alert-on-default-weapon'),
     alert_on_default_custom:      val('alert-on-default-custom'),
     alert_sound_muted:            document.getElementById('alert-sound-muted').checked,
+    alert_consecutive_threshold:  parseInt(val('s-alert-threshold'), 10),
+    alert_max_gap_seconds:        parseFloat(val('s-alert-gap')),
+    display_max_width:            parseInt(val('s-display-width'), 10),
+    display_jpeg_quality:         parseInt(val('s-display-quality'), 10),
+    display_fps_cap:              parseInt(val('s-display-fps'), 10),
   };
 
   try {
@@ -135,14 +159,22 @@ async function saveSettings() {
     await saveModelParams();
     loadPromptPreviews(data);
     _updateAlertDefaultsFromSettings(data);
-    showToast();
+    if (data.rejected) {
+      // Server kept the old value for these; resync the form and tell the user
+      loadSettingsIntoForm(data);
+      alert('Some values were rejected:\n' +
+        Object.entries(data.rejected).map(([k, v]) => `${k}: ${v}`).join('\n'));
+    } else {
+      showToast();
+    }
   } catch (e) {
     alert('Save failed: ' + e.message);
   }
 }
 
-function resetSettings() {
+async function resetSettings() {
   loadSettingsIntoForm(DEFAULTS);
+  await resetModelParamsToDefaults();
 }
 
 function showToast() {
@@ -158,4 +190,34 @@ function _setSessionButtonsDisabled(disabled) {
   });
   const imp = document.getElementById('improve-prompt-btn');
   if (imp) imp.disabled = disabled;
+}
+
+
+// ── Export / import ───────────────────────────────────────────────────────────
+
+async function exportSettings() {
+  const data = await fetchSettings();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'vlm-settings.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importSettings(file) {
+  try {
+    const parsed = JSON.parse(await file.text());
+    const data = await postSettings(parsed);
+    loadSettingsIntoForm(data);
+    loadPromptPreviews(data);
+    if (data.rejected) {
+      alert('Imported with rejected values:\n' +
+        Object.entries(data.rejected).map(([k, v]) => `${k}: ${v}`).join('\n'));
+    } else {
+      showToast();
+    }
+  } catch (e) {
+    alert('Import failed: ' + e.message);
+  }
 }

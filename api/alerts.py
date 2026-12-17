@@ -38,10 +38,27 @@ class AlertManager:
                         self._streak = 0
                 self._streak += 1
                 self._last_threat_ts = now
-                if self._streak % self.threshold == 0:
+                if self._streak >= self.threshold:
                     triggered = True
             else:
                 self._streak = 0
                 self._last_threat_ts = None
 
         return triggered
+
+    def configure(self, consecutive_threshold: int, max_gap_seconds: float) -> None:
+        """Update sensitivity. Call only between sessions (at /start_live)."""
+        if not isinstance(consecutive_threshold, int) or isinstance(consecutive_threshold, bool) or consecutive_threshold < 2:
+            raise ValueError("consecutive_threshold must be an integer >= 2")
+        if not isinstance(max_gap_seconds, (int, float)) or max_gap_seconds <= 0:
+            raise ValueError("max_gap_seconds must be a positive number")
+        with self._lock:
+            self.threshold = consecutive_threshold
+            self.max_gap = float(max_gap_seconds)
+
+    def reset(self) -> None:
+        """Clear streak state — call at session start/stop so a streak never
+        carries across sessions."""
+        with self._lock:
+            self._streak = 0
+            self._last_threat_ts = None

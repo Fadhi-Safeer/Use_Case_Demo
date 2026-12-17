@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import uuid
 
 from fastapi import APIRouter
@@ -13,6 +14,7 @@ from api.live.pipeline import (
 )
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 # ── /start_live ───────────────────────────────────────────────────────────────
@@ -43,9 +45,36 @@ async def start_live(data: dict):
     if state.live_mode_running:
         return JSONResponse({"error": "Live mode already running"}, status_code=409)
 
+    # Detector pipeline: snapshot this use case's settings for the whole session
+    pipeline = cfg(f"pipeline_{use_case}")
+    det = {}
+    if pipeline == "detector_vlm":
+        if state.detector is None or not state.detector.is_loaded():
+            return JSONResponse(
+                {"error": "Detector not ready — check Settings → Pipeline"}, status_code=503)
+        det = {
+            "pipeline":     "detector_vlm",
+            "classes":      tuple(cfg(f"detector_classes_{use_case}")),
+            "crop_mode":    cfg(f"crop_mode_{use_case}"),
+            "crop_padding": cfg(f"crop_padding_{use_case}"),
+            "det_conf":     float(cfg("detector_conf")),
+            "max_boxes":    int(cfg("detector_max_boxes")),
+        }
+
     session_id                 = f"{use_case}-" + str(uuid.uuid4())[:6]
     session.current_session_id = session_id
     session.current_use_case   = use_case
+
+    # Apply alert sensitivity from settings; on error keep previous values
+    try:
+        state.alert_manager.configure(
+            int(cfg("alert_consecutive_threshold")), float(cfg("alert_max_gap_seconds"))
+        )
+    except (ValueError, TypeError) as exc:
+        log.warning("alert sensitivity not applied: %s", exc)
+
+    # Fresh session must never inherit a streak from a prior run
+    state.alert_manager.reset()
 
     state.live_mode_running = True
     state.active_prompt     = prompt
@@ -56,7 +85,7 @@ async def start_live(data: dict):
     session.inference_queue = asyncio.Queue()
     session.producer_task   = asyncio.create_task(
         _producer(session.inference_queue, session_id, use_case, prompt, system_prompt, interval,
-                  alert_enabled=alert_enabled, alert_on_yes=alert_on_yes)
+                  alert_enabled=alert_enabled, alert_on_yes=alert_on_yes, det=det)
     )
     session.consumer_task   = asyncio.create_task(
         _consumer(session.inference_queue)
@@ -68,6 +97,8 @@ async def start_live(data: dict):
         "status":    "started",
         "interval":  interval,
         "prompt":    prompt,
+        "pipeline":  pipeline,
+        "detector":  state.detector.status() if (det and state.detector) else None,
     })
 
 

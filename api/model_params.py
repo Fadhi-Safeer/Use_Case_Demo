@@ -7,25 +7,33 @@ catalog `params` dict are accepted — this is what scopes "image_size + max_tok
 to GGUF and "+ temperature/top_p/top_k" to TRT (see api/routes/model_params.py).
 """
 
-import json
+import math
 from pathlib import Path
 
 from api import state
+from api.utils.catalog import read_json, write_json
 
 _REPO_ROOT   = Path(__file__).parent.parent
 _STATE_FILE  = _REPO_ROOT / "state" / "model_settings.json"
 
+# In-memory cache of state/model_settings.json — avoids a disk read on every
+# frame (get_params() is called from the per-frame inference consumer loop).
+# Invalidated (repopulated) on every write, single-process so no cross-process
+# staleness concern.
+_overrides_cache: dict | None = None
+
 
 def _read_overrides() -> dict:
-    try:
-        return json.loads(_STATE_FILE.read_text())
-    except Exception:
-        return {}
+    global _overrides_cache
+    if _overrides_cache is None:
+        _overrides_cache = read_json(_STATE_FILE, {})
+    return _overrides_cache
 
 
 def _write_overrides(all_overrides: dict) -> None:
-    _STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    _STATE_FILE.write_text(json.dumps(all_overrides, indent=2))
+    global _overrides_cache
+    write_json(_STATE_FILE, all_overrides)
+    _overrides_cache = all_overrides
 
 
 def allowed_keys(model_id: str) -> set:
@@ -50,16 +58,36 @@ def get_params(model_id: str | None = None) -> dict:
     return defaults
 
 
+def _validate_value(key: str, value) -> None:
+    if value is None:
+        raise ValueError(f"Param {key!r} cannot be null")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"Param {key!r} must be a number, got {value!r}")
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        raise ValueError(f"Param {key!r} must be a finite number, got {value!r}")
+
+
 def set_params(model_id: str, partial: dict) -> dict:
     """Validate partial against this model's allowed keys, persist, return merged."""
     allowed = allowed_keys(model_id)
     invalid = set(partial.keys()) - allowed
     if invalid:
         raise ValueError(f"Unknown param(s) for model {model_id!r}: {sorted(invalid)}")
+    for key, value in partial.items():
+        _validate_value(key, value)
 
     all_overrides = _read_overrides()
-    model_overrides = all_overrides.get(model_id, {})
+    model_overrides = dict(all_overrides.get(model_id, {}))
     model_overrides.update(partial)
-    all_overrides[model_id] = model_overrides
+    all_overrides = {**all_overrides, model_id: model_overrides}
     _write_overrides(all_overrides)
+    return get_params(model_id)
+
+
+def reset_params(model_id: str) -> dict:
+    """Clear persisted overrides for a model, reverting it to catalog defaults."""
+    all_overrides = _read_overrides()
+    if model_id in all_overrides:
+        all_overrides = {k: v for k, v in all_overrides.items() if k != model_id}
+        _write_overrides(all_overrides)
     return get_params(model_id)

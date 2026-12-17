@@ -63,8 +63,9 @@ async function fetchModelParams(model_id) {
   return getJSON('/settings/model-params?model_id=' + encodeURIComponent(model_id));
 }
 
-async function postModelParams(model_id, params) {
-  return postJSON('/settings/model-params', { model_id, params });
+async function postModelParams(model_id, params, reset) {
+  const body = reset ? { model_id, reset: true } : { model_id, params };
+  return postJSON('/settings/model-params', body);
 }
 
 async function fetchActiveCamera() {
@@ -79,8 +80,20 @@ async function postActiveCamera(camera_id) {
   return postJSON('/settings/camera', { camera_id });
 }
 
+async function fetchSystem() {
+  return getJSON('/system');
+}
+
 async function improvePrompt(rawPrompt) {
   const data = await postJSON('/improve_prompt', { prompt: rawPrompt });
   if (data.error) throw new Error(data.error);
   return data.improved_prompt;
+}
+
+async function fetchPipeline() {
+  return getJSON('/settings/pipeline');
+}
+
+async function postPipeline(body) {
+  return postJSON('/settings/pipeline', body);
 }

@@ -118,3 +118,87 @@
   position: relative;
   z-index: 1;
 }
+
+/* ── Settings page enhancements (loads last → wins over layout/components) ── */
+
+/* sub-nav: icon pills */
+.settings-subnav { border-bottom: 0; padding-bottom: 0; flex-wrap: wrap; }
+.settings-subtab {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(16,23,36,0.62);
+}
+.settings-subtab svg { width: 15px; height: 15px; }
+.settings-subtab.active {
+  background: linear-gradient(135deg, var(--hud-dim), rgba(16,23,36,0.8));
+  border-color: var(--hud-border); color: var(--hud);
+  box-shadow: 0 0 14px var(--hud-glow);
+}
+
+/* section headers: icon chip, optional pill at right */
+.settings-section-header {
+  display: flex; align-items: center; gap: 12px;
+  border-left: 0; border-image: none;
+  padding: 12px 18px; color: var(--text);
+  --hdr: var(--hud);
+}
+.settings-section-header.gear-header   { --hdr: var(--gear);   color: var(--gear);   border-left: 0; background: linear-gradient(90deg, var(--gear-dim), transparent 70%); }
+.settings-section-header.weapon-header { --hdr: var(--weapon); color: var(--weapon); border-left: 0; background: linear-gradient(90deg, var(--weapon-dim), transparent 70%); }
+.settings-section-header.custom-header { --hdr: var(--custom); color: var(--custom); border-left: 0; background: linear-gradient(90deg, var(--custom-dim), transparent 70%); }
+.settings-section-header > svg {
+  width: 32px; height: 32px; padding: 7px; flex: none;
+  color: var(--hdr);
+  background: color-mix(in srgb, var(--hdr) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hdr) 32%, transparent);
+  border-radius: 8px;
+}
+.section-pill {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 3px 12px; border-radius: 999px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0; text-transform: none; color: var(--text2);
+  background: var(--bg3); border: 1px solid var(--border2);
+}
+.section-pill:empty { display: none; }
+
+/* fields: hover/focus lift, custom select chevron */
+.settings-field { transition: border-color 0.15s, background 0.15s; }
+.settings-field:hover { border-color: var(--border2); }
+.settings-field:focus-within { border-color: var(--hud-border); }
+select.field-control {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237488a1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+
+/* toggle rows */
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  cursor: pointer; --on: var(--gear);
+}
+.toggle-row.t-weapon { --on: var(--weapon2); }
+.toggle-row.t-custom { --on: var(--custom2); }
+.toggle-row.t-hud    { --on: var(--hud2); }
+.toggle-text { font-size: 13px; font-family: var(--font-mono); color: var(--text); }
+.toggle-row .alert-track { width: 42px; height: 22px; border-radius: 11px; }
+.toggle-row .alert-thumb { width: 18px; height: 18px; left: 2px; }
+.toggle-row .alert-toggle input:checked + .alert-track { background: var(--on); box-shadow: 0 0 10px color-mix(in srgb, var(--on) 45%, transparent); }
+.toggle-row .alert-toggle input:checked + .alert-track .alert-thumb { transform: translateX(20px); }
+.toggle-row .alert-toggle input:focus-visible + .alert-track { outline: 2px solid var(--hud-border); outline-offset: 2px; }
+
+/* sticky action bar (hidden when its only child is hidden, e.g. Setup Apply) */
+.settings-actions-row {
+  position: sticky; bottom: 0; z-index: 5;
+  padding: 12px 16px;
+  background: rgba(10,15,26,0.82); backdrop-filter: blur(8px);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.35);
+}
+.settings-actions-row:has(> [hidden]:only-child) { display: none; }
+
+/* ── Detector + VLM live mode (overrides; must win over layout.css) ── */
+.live-main.det-mode { grid-template-columns: 1fr 460px; }
+@media (max-width: 900px) { .live-main.det-mode { grid-template-columns: 1fr; } }
+.cam-pipe {
+  font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 3px 8px; border-radius: 999px;
+  color: var(--hud); background: var(--hud-dim); border: 1px solid var(--hud-border);
+}

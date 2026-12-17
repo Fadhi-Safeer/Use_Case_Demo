@@ -39,9 +39,11 @@ async function doStart(useCase) {
     ts.lastSeenSeq    = 0;
     state.activeRunningTab = useCase;
 
-    // Clear results list
+    // Clear results list (+ pinned threat)
     const listEl = document.getElementById(`results-list-${useCase}`);
     listEl.innerHTML = '<div class="empty-state">Waiting for first inference…</div>';
+    _unpinThreat(useCase);
+    _applyPipelineMode(useCase, data);
 
     // Show live prompt label
     const promptLabel = data.prompt || userPrompt;
@@ -78,6 +80,7 @@ async function doStop(useCase) {
 }
 
 async function _stopLiveForTab(useCase) {
+  stopAlarm();
   await stopLive().catch(() => {});
 
   const ts = state.tabs[useCase];
@@ -109,7 +112,26 @@ async function _stopLiveForTab(useCase) {
 // ── Clear results ─────────────────────────────────────────────────────────────
 
 function clearResults(useCase) {
+  _unpinThreat(useCase);
   const listEl = document.getElementById(`results-list-${useCase}`);
   if (listEl) listEl.innerHTML = '<div class="empty-state">Waiting for first inference…</div>';
   state.tabs[useCase].lastSeenSeq = 0;
+}
+
+
+// Detector mode: widen the results column and show a pipeline chip over the video
+function _applyPipelineMode(useCase, startData) {
+  const screen = document.getElementById(`${useCase}-live-screen`);
+  const main = screen.querySelector('.live-main');
+  const isDet = startData.pipeline === 'detector_vlm';
+  main.classList.toggle('det-mode', isDet);
+  const overlay = screen.querySelector('.cam-overlay');
+  let chip = overlay.querySelector('.cam-pipe');
+  if (isDet) {
+    if (!chip) { chip = document.createElement('span'); chip.className = 'cam-pipe'; overlay.appendChild(chip); }
+    const d = startData.detector || {};
+    chip.textContent = `DET+VLM · ${String(d.device || '').toUpperCase()}`;
+  } else if (chip) {
+    chip.remove();
+  }
 }

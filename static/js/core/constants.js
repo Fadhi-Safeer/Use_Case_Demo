@@ -3,8 +3,6 @@
 // ── Default prompts for reset ────────────────────────────────────────────────
 
 const DEFAULTS = {
-  num_predict:           512,
-  max_image_size:        320,
   frame_interval:        3.0,
   gear_system_prompt: "/no_think You are a construction site safety compliance inspector. Examine the image and determine if the visible worker is wearing required PPE: safety helmet or hard hat, and a high-visibility vest. Answer with exactly one word: Yes if all required visible gear is worn correctly, No if any item is missing or worn incorrectly.",
   gear_user_prompt:   "Is the worker wearing all required safety gear? Answer Yes or No only.",
@@ -18,4 +16,9 @@ const DEFAULTS = {
   alert_on_default_weapon:      'yes',
   alert_on_default_custom:      'yes',
   alert_sound_muted:            false,
+  display_max_width:            640,
+  display_jpeg_quality:         65,
+  display_fps_cap:              25,
+  alert_consecutive_threshold:  4,
+  alert_max_gap_seconds:        10,
 };

@@ -12,7 +12,7 @@ router = APIRouter()
 # ── Suppress poll noise ───────────────────────────────────────────────────────
 
 class _SuppressPollingFilter(logging.Filter):
-    _PATHS = {"/status", "/history"}
+    _PATHS = {"/status", "/history", "/system"}
 
     def filter(self, record: logging.LogRecord) -> bool:
         msg = record.getMessage()
@@ -44,6 +44,8 @@ def status():
         "avg_inference_latency_ms":  state.avg_inference_latency_ms,
         "consumer_idle_seconds":     idle,
         "cancelled_count":           state.cancelled_count,
+        "skipped_count":             state.skipped_count,
+        "avg_detector_ms":           state.avg_detector_ms,
     })
 
 

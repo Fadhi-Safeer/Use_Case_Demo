@@ -20,14 +20,34 @@ def _make_history_entry(item, status: str = "queued") -> dict:
         "thumb":       None,
         "timestamp":   _now_hms(),
         "alert_fired": False,
+        "is_threat":   False,
         "seq_num":     item.seq_num,
+        "pipeline":    getattr(item, "pipeline", "vlm_only"),
+        # detector pipeline extras (None/False for vlm_only entries)
+        "detections":  None,
+        "union_box_n": None,
+        "detector_ms": None,
+        "vlm_calls":   None,
+        "has_frame":   False,
     }
 
 
 def _insert_history_entry(item, status: str = "queued"):
     state.history.insert(0, _make_history_entry(item, status))
     if len(state.history) > state.HISTORY_MAX:
-        state.history.pop()
+        dropped = state.history.pop()
+        state.frame_store.pop(dropped["id"], None)
+
+
+def store_frame(entry_id: str, jpg: bytes) -> None:
+    state.frame_store[entry_id] = jpg
+    while len(state.frame_store) > state.HISTORY_MAX:
+        state.frame_store.popitem(last=False)
+
+
+def _record_detector_ms(ms: float):
+    state._detector_window.append(ms)
+    state.avg_detector_ms = round(sum(state._detector_window) / len(state._detector_window), 1)
 
 
 def _find_history_entry(session_id: str, seq_num: int):
