@@ -24,6 +24,17 @@ _HEALTH_POLL_INTERVAL = 1.0
 _HEALTH_TIMEOUT       = 60
 
 
+# Runtimes served by a spawned HTTP server with the /infer multipart contract (api/inference/trt_client.py)
+EXTERNAL_RUNTIMES = ("trt", "hf")
+
+
+def runtime_of(catalog: dict, model_id: str) -> str:
+    """Single source of truth for a model's runtime ('gguf' | 'trt' | 'hf')."""
+    if not model_id or model_id not in catalog:
+        return "gguf"
+    return catalog[model_id].get("runtime", "gguf")
+
+
 class ModelManager:
     def __init__(self, catalog: dict):
         self.catalog: dict[str, dict] = catalog
@@ -41,16 +52,11 @@ class ModelManager:
     def active_config(self) -> dict:
         return self.catalog[self.active_id]
 
-    def active_runtime(self) -> str:
-        if not self.active_id:
-            return "gguf"
-        return self.catalog[self.active_id].get("runtime", "gguf")
-
     def base_url(self, model_id: str | None = None) -> str:
         """Inference base URL for a model (defaults to the active model)."""
         mid = model_id or self.active_id
         cfg = self.catalog[mid]
-        if cfg.get("runtime", "gguf") == "trt":
+        if runtime_of(self.catalog, mid) in EXTERNAL_RUNTIMES:
             host = cfg.get("host", "127.0.0.1")
             port = cfg.get("port", 8081)
             return f"http://{host}:{port}"
@@ -100,11 +106,15 @@ class ModelManager:
         """Validate a model entry can plausibly launch, before touching the
         running process. Raises FileNotFoundError/ValueError on problems."""
         cfg = self.catalog[model_id]
-        if cfg.get("runtime", "gguf") == "trt":
+        runtime = runtime_of(self.catalog, model_id)
+        if runtime in EXTERNAL_RUNTIMES:
             cwd = Path(cfg["cwd"])
             if not cwd.is_dir():
-                raise FileNotFoundError(f"TRT cwd not found: {cwd}")
-            for name in ("ENGINE_DIR", "VISUAL_ENGINE_DIR"):
+                raise FileNotFoundError(f"{runtime} cwd not found: {cwd}")
+            if not Path(cfg["launch"][0]).exists():
+                raise FileNotFoundError(f"{runtime} launch executable not found: {cfg['launch'][0]}")
+            dir_keys = ("ENGINE_DIR", "VISUAL_ENGINE_DIR") if runtime == "trt" else ("MODEL_DIR",)
+            for name in dir_keys:
                 p = Path(cfg.get("env", {}).get(name, ""))
                 if not p.is_dir():
                     raise FileNotFoundError(f"{name} not found: {p}")
@@ -115,19 +125,23 @@ class ModelManager:
         if model_id not in self.catalog:
             raise ValueError(f"Unknown model id: {model_id!r}")
         cfg = self.catalog[model_id]
-        runtime = cfg.get("runtime", "gguf")
+        runtime = runtime_of(self.catalog, model_id)
 
-        if runtime == "trt":
+        if runtime in EXTERNAL_RUNTIMES:
             argv = cfg["launch"]
             env = {**os.environ, **cfg.get("env", {})}
-            log.info("Starting vlm_server (TRT): %s", " ".join(argv))
-            self.proc = subprocess.Popen(
-                argv,
-                cwd=cfg["cwd"],
-                env=env,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            log.info("Starting %s server: %s", runtime, " ".join(argv))
+            # Keep the server's output (state/<runtime>_server.log, truncated per start) so a crash is diagnosable.
+            log_path = _REPO_ROOT / "state" / f"{runtime}_server.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(log_path, "wb") as logf:
+                self.proc = subprocess.Popen(
+                    argv,
+                    cwd=cfg["cwd"],
+                    env=env,
+                    stdout=logf,
+                    stderr=subprocess.STDOUT,
+                )
         else:
             argv = self.build_argv(model_id)
             log.info("Starting llama-server: %s", " ".join(argv))
@@ -137,13 +151,14 @@ class ModelManager:
                 stderr=subprocess.DEVNULL,
             )
 
-        ok = await self._wait_healthy(_HEALTH_TIMEOUT, self.base_url(model_id))
+        timeout = float(cfg.get("health_timeout", _HEALTH_TIMEOUT))
+        ok = await self._wait_healthy(timeout, self.base_url(model_id))
         if not ok:
             self.proc.kill()
             self.proc = None
             raise RuntimeError(
                 f"{runtime} server failed to become healthy within "
-                f"{_HEALTH_TIMEOUT}s for model {model_id!r}"
+                f"{timeout:.0f}s for model {model_id!r}"
             )
         self.active_id = model_id
         log.info("%s server ready (model=%s)", runtime, model_id)
@@ -206,7 +221,7 @@ class ModelManager:
                     pass
                 # also check if process died
                 if self.proc and self.proc.poll() is not None:
-                    log.error("llama-server process exited prematurely (rc=%d)", self.proc.returncode)
+                    log.error("model server process exited prematurely (rc=%d) — see state/*_server.log", self.proc.returncode)
                     return False
                 await asyncio.sleep(_HEALTH_POLL_INTERVAL)
         return False

@@ -195,6 +195,8 @@
             <span id="cam-text-gear">Checking camera…</span>
           </div>
 
+          <div class="pipe-chip" id="pipe-chip-gear"></div>
+
           <button class="start-btn gear-start-btn" id="start-btn-gear">
             <i data-lucide="shield-check"></i> Start Gear Detection
           </button>
@@ -234,6 +236,7 @@
                 <i data-lucide="trash-2"></i> Clear
               </button>
             </div>
+            <div class="threat-pin" id="threat-pin-gear" hidden></div>
             <div class="results-list" id="results-list-gear">
               <div class="empty-state">Waiting for first inference…</div>
             </div>
@@ -290,6 +293,8 @@
             <span id="cam-text-weapon">Checking camera…</span>
           </div>
 
+          <div class="pipe-chip" id="pipe-chip-weapon"></div>
+
           <button class="start-btn weapon-start-btn" id="start-btn-weapon">
             <i data-lucide="scan-search"></i> Start Weapon Scan
           </button>
@@ -328,6 +333,7 @@
                 <i data-lucide="trash-2"></i> Clear
               </button>
             </div>
+            <div class="threat-pin" id="threat-pin-weapon" hidden></div>
             <div class="results-list" id="results-list-weapon">
               <div class="empty-state">Waiting for first inference…</div>
             </div>
@@ -382,6 +388,8 @@
             <span id="cam-text-custom">Checking camera…</span>
           </div>
 
+          <div class="pipe-chip" id="pipe-chip-custom"></div>
+
           <button class="start-btn custom-start-btn" id="start-btn-custom">
             <i data-lucide="sparkles"></i> Start Live Analysis
           </button>
@@ -420,6 +428,7 @@
                 <i data-lucide="trash-2"></i> Clear
               </button>
             </div>
+            <div class="threat-pin" id="threat-pin-custom" hidden></div>
             <div class="results-list" id="results-list-custom">
               <div class="empty-state">Waiting for first inference…</div>
             </div>
@@ -437,10 +446,12 @@
 
           <!-- Sub-tab nav -->
           <div class="settings-subnav">
-            <button class="settings-subtab active" data-subtab="setup">Setup</button>
-            <button class="settings-subtab" data-subtab="prompts">Prompts</button>
-            <button class="settings-subtab" data-subtab="general">General</button>
-            <button class="settings-subtab" data-subtab="alerts">Alerts</button>
+            <button class="settings-subtab active" data-subtab="setup"><i data-lucide="wrench"></i><span>Setup</span></button>
+            <button class="settings-subtab" data-subtab="prompts"><i data-lucide="message-square-text"></i><span>Prompts</span></button>
+            <button class="settings-subtab" data-subtab="general"><i data-lucide="sliders-horizontal"></i><span>General</span></button>
+            <button class="settings-subtab" data-subtab="alerts"><i data-lucide="bell-ring"></i><span>Alerts</span></button>
+            <button class="settings-subtab" data-subtab="pipeline"><i data-lucide="scan-search"></i><span>Pipeline</span></button>
+            <button class="settings-subtab" data-subtab="system"><i data-lucide="activity"></i><span>System</span></button>
           </div>
 
           <!-- ── Setup ─────────────────────────────────────────────── -->
@@ -448,7 +459,7 @@
 
             <!-- Model selector -->
             <div class="settings-section">
-              <div class="settings-section-header">Active Model</div>
+              <div class="settings-section-header"><i data-lucide="brain-circuit"></i> Active Model <span class="section-pill" id="setup-model-pill"><span class="sys-dot"></span><span>—</span></span></div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
                   <label class="field-label" for="s-active-model">Model</label>
@@ -460,7 +471,7 @@
 
             <!-- Camera selector -->
             <div class="settings-section">
-              <div class="settings-section-header">Active Camera</div>
+              <div class="settings-section-header"><i data-lucide="video"></i> Active Camera <span class="section-pill" id="setup-camera-pill"><span class="sys-dot"></span><span>—</span></span></div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
                   <label class="field-label" for="s-active-camera">Camera</label>
@@ -471,7 +482,7 @@
             </div>
 
             <!-- Apply -->
-            <div style="display:flex;gap:10px;padding-bottom:8px;">
+            <div class="settings-actions-row">
               <button class="btn-save" id="setup-apply-btn" hidden>Apply Setup Changes</button>
             </div>
 
@@ -491,7 +502,7 @@
                   <textarea class="field-control field-textarea" id="s-gear-sys" rows="4"></textarea>
                   <span class="field-helper">Instructs the model how to classify PPE compliance</span>
                 </div>
-                <div class="settings-field" style="border-top:1px solid var(--border)">
+                <div class="settings-field">
                   <label class="field-label" for="s-gear-user">User Prompt</label>
                   <textarea class="field-control field-textarea" id="s-gear-user" rows="2"></textarea>
                   <span class="field-helper">Sent with every frame. Should elicit a Yes/No answer.</span>
@@ -510,7 +521,7 @@
                   <textarea class="field-control field-textarea" id="s-weapon-sys" rows="4"></textarea>
                   <span class="field-helper">Instructs the model to look for weapons and threats</span>
                 </div>
-                <div class="settings-field" style="border-top:1px solid var(--border)">
+                <div class="settings-field">
                   <label class="field-label" for="s-weapon-user">User Prompt</label>
                   <textarea class="field-control field-textarea" id="s-weapon-user" rows="2"></textarea>
                   <span class="field-helper">Yes = weapon detected (red). No = safe (green).</span>
@@ -533,7 +544,7 @@
             </div>
 
             <!-- Actions -->
-            <div style="display:flex;gap:10px;padding-bottom:8px;">
+            <div class="settings-actions-row">
               <button class="btn-save" id="settings-save-btn">Save Settings</button>
               <button class="btn-reset" id="settings-reset-btn">Reset to Defaults</button>
             </div>
@@ -544,7 +555,7 @@
           <div class="settings-subpage hidden" id="settings-sub-general">
 
             <div class="settings-section">
-              <div class="settings-section-header">General Settings</div>
+              <div class="settings-section-header"><i data-lucide="timer"></i> Analysis</div>
               <div class="settings-grid">
 
                 <div class="settings-field">
@@ -563,7 +574,7 @@
             <!-- Per-model params — only the active model's fields render -->
             <div class="settings-section">
               <div class="settings-section-header">
-                Model Parameters <span id="s-model-params-label" class="field-helper"></span>
+                <i data-lucide="cpu"></i> Model Parameters <span id="s-model-params-label" class="section-pill"></span>
               </div>
               <div class="settings-grid" id="s-model-params-grid">
 
@@ -610,6 +621,53 @@
               </div>
             </div>
 
+            <!-- Live feed display (browser preview only) -->
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="monitor"></i> Live Feed Display</div>
+              <div class="settings-grid">
+                <div class="settings-field">
+                  <label class="field-label" for="s-display-width">Preview Width</label>
+                  <select class="field-control" id="s-display-width">
+                    <option value="320">320 px</option>
+                    <option value="480">480 px</option>
+                    <option value="640" selected>640 px (default)</option>
+                    <option value="800">800 px</option>
+                    <option value="1280">1280 px</option>
+                  </select>
+                  <span class="field-helper">Browser preview only — does not affect what the model sees</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="s-display-quality">JPEG Quality</label>
+                  <input type="number" class="field-control" id="s-display-quality" value="65" min="30" max="95" step="5">
+                  <span class="field-helper">30–95. Lower = less bandwidth</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="s-display-fps">FPS Cap</label>
+                  <input type="number" class="field-control" id="s-display-fps" value="25" min="1" max="30" step="1">
+                  <span class="field-helper">1–30. Preview frame rate limit</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Export / import -->
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="archive"></i> Backup</div>
+              <div class="settings-grid">
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <div style="display:flex;gap:10px;">
+                    <button class="btn-reset" id="settings-export-btn" type="button">Export JSON</button>
+                    <button class="btn-reset" id="settings-import-btn" type="button">Import JSON</button>
+                    <input type="file" id="settings-import-file" accept="application/json,.json" hidden>
+                  </div>
+                  <span class="field-helper">Import applies server-side validation; invalid values are reported and skipped.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-actions-row">
+              <button class="btn-save" id="settings-save-btn-general">Save Settings</button>
+            </div>
+
           </div><!-- /settings-sub-general -->
 
           <!-- ── Alerts ────────────────────────────────────────────── -->
@@ -621,9 +679,9 @@
               </div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
-                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
-                    <input type="checkbox" id="alert-enabled-default-gear" checked style="accent-color:var(--gear2);width:15px;height:15px;">
-                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  <label class="toggle-row t-gear">
+                    <span class="toggle-text">Alert enabled by default</span>
+                    <span class="alert-toggle"><input type="checkbox" id="alert-enabled-default-gear" checked><span class="alert-track"><span class="alert-thumb"></span></span></span>
                   </label>
                 </div>
                 <div class="settings-field full-width" style="grid-column:1/-1">
@@ -642,9 +700,9 @@
               </div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
-                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
-                    <input type="checkbox" id="alert-enabled-default-weapon" checked style="accent-color:var(--weapon2);width:15px;height:15px;">
-                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  <label class="toggle-row t-weapon">
+                    <span class="toggle-text">Alert enabled by default</span>
+                    <span class="alert-toggle"><input type="checkbox" id="alert-enabled-default-weapon" checked><span class="alert-track"><span class="alert-thumb"></span></span></span>
                   </label>
                 </div>
                 <div class="settings-field full-width" style="grid-column:1/-1">
@@ -663,9 +721,9 @@
               </div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
-                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
-                    <input type="checkbox" id="alert-enabled-default-custom" style="accent-color:var(--custom2);width:15px;height:15px;">
-                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Alert enabled by default</span>
+                  <label class="toggle-row t-custom">
+                    <span class="toggle-text">Alert enabled by default</span>
+                    <span class="alert-toggle"><input type="checkbox" id="alert-enabled-default-custom"><span class="alert-track"><span class="alert-thumb"></span></span></span>
                   </label>
                 </div>
                 <div class="settings-field full-width" style="grid-column:1/-1">
@@ -679,19 +737,160 @@
             </div>
 
             <div class="settings-section">
-              <div class="settings-section-header">Sound</div>
+              <div class="settings-section-header"><i data-lucide="volume-2"></i> Sound</div>
               <div class="settings-grid">
                 <div class="settings-field full-width" style="grid-column:1/-1">
-                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-top:2px;">
-                    <input type="checkbox" id="alert-sound-muted" style="accent-color:var(--gear2);width:15px;height:15px;">
-                    <span style="font-size:12px;font-family:var(--font-mono);color:var(--text2);">Mute alert sound</span>
+                  <label class="toggle-row t-hud">
+                    <span class="toggle-text">Mute alert sound</span>
+                    <span class="alert-toggle"><input type="checkbox" id="alert-sound-muted"><span class="alert-track"><span class="alert-thumb"></span></span></span>
                   </label>
                   <span class="field-helper">When on, no audio plays on alert. The card still flashes.</span>
                 </div>
               </div>
             </div>
 
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="gauge"></i> Sensitivity</div>
+              <div class="settings-grid">
+                <div class="settings-field">
+                  <label class="field-label" for="s-alert-threshold">Consecutive Threats</label>
+                  <input type="number" class="field-control" id="s-alert-threshold" value="4" min="2" max="20" step="1">
+                  <span class="field-helper">Alert fires after N threat frames in a row</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="s-alert-gap">Max Gap (s)</label>
+                  <input type="number" class="field-control" id="s-alert-gap" value="10" min="1" max="120" step="1">
+                  <span class="field-helper">Streak resets if threats are further apart</span>
+                </div>
+                <div class="settings-field full-width" style="grid-column:1/-1">
+                  <span class="field-helper">Applies from the next session start. Time to alert ≈ threshold × frame interval.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-actions-row">
+              <button class="btn-save" id="settings-save-btn-alerts">Save Settings</button>
+            </div>
+
           </div><!-- /settings-sub-alerts -->
+
+          <!-- ── System (read-only) ───────────────────────────────── -->
+          <!-- ── Pipeline ──────────────────────────────────────────── -->
+          <div class="settings-subpage hidden" id="settings-sub-pipeline">
+
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="cpu"></i> Detector Engine <span class="section-pill" id="pipe-det-pill"><span class="sys-dot"></span><span>—</span></span></div>
+              <div class="settings-grid">
+                <div class="settings-field">
+                  <label class="field-label" for="pipe-device">Run detector on</label>
+                  <select class="field-control" id="pipe-device">
+                    <option value="cpu">CPU (cv2.dnn, no GPU contention)</option>
+                    <option value="gpu">GPU (TensorRT, fastest)</option>
+                  </select>
+                  <span class="field-helper">GPU shares the one GPU with the VLM and runs inside the inference lock.</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="pipe-model">Detector model</label>
+                  <select class="field-control" id="pipe-model"></select>
+                  <span class="field-helper">Both are COCO-80. YOLO26 is newer; compare speed/accuracy on your scene.</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="pipe-conf">Confidence: <span id="pipe-conf-val">0.40</span></label>
+                  <input type="range" id="pipe-conf" min="0.1" max="0.9" step="0.05" value="0.4">
+                  <span class="field-helper">Minimum score for a detection to count.</span>
+                </div>
+                <div class="settings-field">
+                  <label class="field-label" for="pipe-max-boxes">Boxes judged per frame</label>
+                  <select class="field-control" id="pipe-max-boxes">
+                    <option value="0" selected>All (up to 10)</option>
+                    <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                    <option value="4">4</option><option value="5">5</option>
+                  </select>
+                  <span class="field-helper">Every detection above the confidence threshold is judged, highest confidence first. Independent crop = one VLM call per box. Boxes over the limit are drawn grey.</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="pipe-uc-container"></div>
+
+            <div class="pipe-result" id="pipe-result" hidden></div>
+
+            <div class="settings-actions-row">
+              <span class="field-helper" id="pipe-live-note" hidden>Stop the live session to change the pipeline.</span>
+              <button class="btn-save" id="pipe-save-btn">Check &amp; Save</button>
+            </div>
+
+          </div><!-- /settings-sub-pipeline -->
+
+          <div class="settings-subpage hidden" id="settings-sub-system">
+
+            <div class="sys-hero">
+              <div class="sys-hero-item">
+                <div class="sys-hero-icon"><i data-lucide="network"></i></div>
+                <div><div class="sys-label">IP address</div><div class="sys-hero-val" id="sys-ip">—</div></div>
+              </div>
+              <div class="sys-hero-item">
+                <div class="sys-hero-icon"><i data-lucide="timer"></i></div>
+                <div><div class="sys-label">App uptime</div><div class="sys-hero-val" id="sys-uptime">—</div></div>
+              </div>
+              <div class="sys-hero-item">
+                <div class="sys-hero-icon"><i data-lucide="activity"></i></div>
+                <div>
+                  <div class="sys-label">Live session</div>
+                  <div class="sys-badge" id="sys-live-badge"><span class="sys-dot"></span><span id="sys-live">idle</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="cpu"></i> Resources</div>
+              <div class="sys-body">
+                <div class="sys-meter" id="sys-ram" data-level="ok">
+                  <div class="sys-meter-head"><span class="sys-label">Memory</span><span class="sys-meter-val" id="sys-ram-val">—</span></div>
+                  <div class="sys-bar"><div class="sys-bar-fill" id="sys-ram-bar"></div></div>
+                  
+                </div>
+                <div class="sys-meter" id="sys-gpu" data-level="ok">
+                  <div class="sys-meter-head"><span class="sys-label">GPU load</span><span class="sys-meter-val" id="sys-gpu-val">—</span></div>
+                  <div class="sys-bar"><div class="sys-bar-fill" id="sys-gpu-bar"></div></div>
+                  
+                </div>
+                <div class="sys-note">Swap used: <span id="sys-swap">—</span></div>
+              </div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="thermometer"></i> Temperatures</div>
+              <div class="sys-body sys-temps" id="sys-temps"></div>
+            </div>
+
+            <div class="settings-section">
+              <div class="settings-section-header"><i data-lucide="server"></i> Runtime</div>
+              <div class="sys-body">
+                <div class="sys-cards">
+                  <div class="sys-card"><span class="sys-dot" id="sys-model-dot"></span>
+                    <div><div class="sys-label">Model</div><div class="sys-card-val" id="sys-model">—</div></div></div>
+                  <div class="sys-card"><span class="sys-dot" id="sys-camera-dot"></span>
+                    <div><div class="sys-label">Camera</div><div class="sys-card-val" id="sys-camera">—</div></div></div>
+                </div>
+                <div class="sys-stats">
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-queue">—</div><div class="sys-label">Queue depth</div></div>
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-queue-peak">—</div><div class="sys-label">Queue peak</div></div>
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-latency-last">—</div><div class="sys-label">Last latency</div></div>
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-latency-avg">—</div><div class="sys-label">Avg latency</div></div>
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-cancelled">—</div><div class="sys-label">Cancelled</div></div>
+                  <div class="sys-stat"><div class="sys-stat-val" id="sys-history">—</div><div class="sys-label">History</div></div>
+                </div>
+                <div class="sys-spark-wrap">
+                  <div class="sys-label">Inference latency (last 30 readings)</div>
+                  <svg class="sys-spark" id="sys-spark" viewBox="0 0 100 30" preserveAspectRatio="none">
+                    <polyline id="sys-spark-line" fill="none" points=""/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /settings-sub-system -->
 
         </div>
       </div>
@@ -725,6 +924,8 @@
   <script src="/static/js/features/model.js"></script>
   <script src="/static/js/features/camera.js"></script>
   <script src="/static/js/features/setup.js"></script>
+  <script src="/static/js/features/system.js"></script>
+  <script src="/static/js/features/pipeline.js"></script>
   <script src="/static/js/main.js"></script>
 </body>
 

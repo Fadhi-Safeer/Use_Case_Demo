@@ -7,20 +7,30 @@ def load_catalog(path: Path) -> dict:
         return json.load(f)
 
 
-def read_state_file(state_file: Path, catalog: dict, fallback: str) -> str:
+def read_json(path: Path, default: dict) -> dict:
+    """Read a JSON object from path, tolerating a missing/invalid file."""
     try:
-        data = json.loads(state_file.read_text())
-        cid = data.get("active_id", "")
-        if cid in catalog:
-            return cid
+        return json.loads(path.read_text())
     except Exception:
-        pass
+        return default
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Write a JSON object to path, creating parent dirs as needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2))
+
+
+def read_state_file(state_file: Path, catalog: dict, fallback: str) -> str:
+    data = read_json(state_file, {})
+    cid = data.get("active_id", "")
+    if cid in catalog:
+        return cid
     return fallback
 
 
 def write_state_file(state_file: Path, active_id: str) -> None:
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    state_file.write_text(json.dumps({"active_id": active_id}))
+    write_json(state_file, {"active_id": active_id})
 
 
 def available(catalog: dict, extra_fields: tuple = ()) -> list[dict]:

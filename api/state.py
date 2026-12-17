@@ -11,6 +11,7 @@ from api.config import (
 
 processing_lock: asyncio.Lock = None   # initialised in main.py lifespan
 model_manager = None                   # ModelManager; initialised in main.py lifespan
+detector = None                        # DetectorManager; initialised in main.py lifespan
 
 latest_frame: bytes = None
 latest_frame_display: bytes = None
@@ -20,6 +21,8 @@ viewer_count: int = 0
 viewer_lock = threading.Lock()
 
 history: list = []
+# entry id -> small full-frame JPEG for detector-mode result cards (evicted with history)
+frame_store: collections.OrderedDict = collections.OrderedDict()
 
 HISTORY_MAX = 100
 
@@ -42,5 +45,8 @@ consumer_idle_seconds: float = None
 cancelled_count: int = 0
 last_session_summary: dict = None
 
+skipped_count: int = 0
+avg_detector_ms: float = None
+_detector_window: collections.deque = collections.deque(maxlen=10)
 _latency_window: collections.deque = collections.deque(maxlen=10)
 _consumer_last_complete_ts: float = None   # monotonic timestamp

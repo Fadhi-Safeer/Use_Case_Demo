@@ -14,6 +14,7 @@ function switchTab(tab) {
   document.querySelector(`.nav-tab[data-tab="${tab}"]`).classList.add('active');
   document.getElementById(`tab-${tab}`).classList.remove('hidden');
   state.activeTab = tab;
+  _syncSystemPoll();
 
   lucide.createIcons();
 }
@@ -27,6 +28,8 @@ function switchSettingsSubtab(name) {
 
   document.querySelector(`.settings-subtab[data-subtab="${name}"]`).classList.add('active');
   document.getElementById(`settings-sub-${name}`).classList.remove('hidden');
+  _syncSystemPoll();
+  if (name === 'pipeline') loadPipelineSettings();
 
   lucide.createIcons();
 }

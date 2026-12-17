@@ -12,15 +12,18 @@ from fastapi.staticfiles import StaticFiles
 
 from api import state
 from api.camera import start_camera
-from api.config import APP_HOST, APP_PORT
+from api.config import APP_HOST, APP_PORT, cfg
+from api.detect.manager import DetectorManager
 from api.inference.manager import ModelManager, load_catalog, read_state_file, write_state_file
 from api.routes.camera import router as camera_router
 from api.routes.feed import router as feed_router
 from api.routes.improve import router as improve_router
 from api.routes.model import router as model_router
+from api.routes.pipeline import router as pipeline_router
 from api.routes.sessions import router as sessions_router
 from api.routes.settings import router as settings_router
 from api.routes.status import router as status_router
+from api.routes.system import router as system_router
 
 BASE_DIR = Path(__file__).parent
 
@@ -50,10 +53,20 @@ async def lifespan(app: FastAPI):
         # App still boots — camera + UI work; inference returns errors until fixed via UI.
 
     state.processing_lock = asyncio.Lock()
+
+    # Detector (only loaded if some use case is configured for the detector pipeline)
+    state.detector = DetectorManager()
+    if any(cfg(f"pipeline_{uc}") == "detector_vlm" for uc in ("gear", "weapon", "custom")):
+        try:
+            await asyncio.to_thread(state.detector.load, cfg("detector_device"), cfg("detector_model"))
+        except Exception as exc:
+            log.error("Detector failed to load on startup: %s (fix in Settings → Pipeline)", exc)
+
     start_camera()
 
     yield
 
+    state.detector.unload()
     await mm.stop()
 
 
@@ -67,7 +80,9 @@ app.include_router(status_router)
 app.include_router(improve_router)
 app.include_router(settings_router)
 app.include_router(model_router)
+app.include_router(pipeline_router)
 app.include_router(camera_router)
+app.include_router(system_router)
 
 
 @app.get("/")

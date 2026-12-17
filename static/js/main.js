@@ -35,6 +35,9 @@ function init() {
   });
   document.getElementById('setup-apply-btn').addEventListener('click', _onSetupApply);
 
+  // Pipeline settings tab
+  initPipelineTab();
+
   // Tab buttons
   document.querySelectorAll('.nav-tab').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -75,6 +78,16 @@ function init() {
   // Settings page
   document.getElementById('settings-save-btn').addEventListener('click', saveSettings);
   document.getElementById('settings-reset-btn').addEventListener('click', resetSettings);
+  ['general', 'alerts'].forEach(n => {
+    document.getElementById(`settings-save-btn-${n}`).addEventListener('click', saveSettings);
+  });
+  document.getElementById('settings-export-btn').addEventListener('click', () => exportSettings().catch(e => alert('Export failed: ' + e.message)));
+  const importFile = document.getElementById('settings-import-file');
+  document.getElementById('settings-import-btn').addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', () => {
+    if (importFile.files[0]) importSettings(importFile.files[0]);
+    importFile.value = '';
+  });
 
   // Alert toggle → show/hide trigger row
   ['gear', 'weapon', 'custom'].forEach(uc => {

@@ -19,6 +19,7 @@ async function loadCameraSelector() {
     const data = await fetchActiveCamera();
     _currentCameraId = data.active_id || '';
     _setCamLabels((data.active_label || '') + _camSuffix(data.active_type));
+    _setPill('setup-camera-pill', (data.active_label || '') + _camSuffix(data.active_type), state.camera.ok !== false);
     const sel = document.getElementById('s-active-camera');
     if (!sel) return;
     sel.innerHTML = '';

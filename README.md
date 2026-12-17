@@ -29,7 +29,7 @@ A live camera feed is analyzed every few seconds by Qwen3-VL-2B (via llama.cpp) 
 ## Quick Start
 
 ```bash
-bash ~/Fadhi/Use_Case_Demo/start.sh
+bash ~/Fadhi/VLM_Projects/Use_Case_Demo/start.sh
 ```
 
 `start.sh` will:
@@ -38,13 +38,13 @@ bash ~/Fadhi/Use_Case_Demo/start.sh
 3. Set max power mode (`jetson_clocks`)
 4. Start the FastAPI web server on port 8000, which manages the llama-server subprocess itself
 
-Open `http://<jetson-ip>:8000` in a browser on the same network.
+Open `<jetson-ip>:8000` in a browser on the same network.
 
 **Dev-only**:
 
 ```bash
-source ~/Fadhi/Use_Case_Demo/venv/bin/activate
-python ~/Fadhi/Use_Case_Demo/main.py
+source ~/Fadhi/VLM_Projects/Use_Case_Demo/venv/bin/activate
+python ~/Fadhi/VLM_Projects/Use_Case_Demo/main.py
 ```
 
 The active camera and model are chosen via the Settings tab (or `state/active_camera.json` /
@@ -82,3 +82,14 @@ These paths are not in the repo and must be created/populated on the device:
 ## Screenshots
 
 <!-- Add screenshots here -->
+
+
+## Detector + VLM pipeline (optional)
+
+Settings → **Pipeline** lets each use case run a YOLO detector (CPU via `cv2.dnn`, or GPU via TensorRT) before the VLM.
+The VLM runs only when a selected COCO class is found; it can see the full frame, one union crop, or one crop per detected
+object (tight or context padding). Saving runs a detector health check first. Results show the full frame with
+boxes (red = threat, green = clear). Build GPU engines once with `scripts/build_detector_engine.sh yolov8n|yolo26n`
+(do it before the VLM loads; the build needs >1.8 GB RAM).
+
+The catalog also has `moondream2-hf` (Moondream2 via Hugging Face Transformers, served by `hf_server/`).

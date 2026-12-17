@@ -10,3 +10,4 @@ stuck_warning_fired: bool  = False
 session_start_ts:    float = 0.0
 total_captured:      int   = 0
 total_inferred:      int   = 0
+total_skipped:     int   = 0
