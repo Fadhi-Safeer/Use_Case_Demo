@@ -1,0 +1,35 @@
+{#- Moondream2 prompt: <image> \n\n Question: <text> \n\n Answer:   (the GGUF's embedded template is just the word "vicuna").
+    Moondream has no system role, so a system message is folded into the question.
+    llama-server turns image_url parts into text parts holding the media marker. -#}
+{%- set marker = '<__media__>' -%}
+{%- set ns = namespace(sys='') -%}
+{%- for m in messages -%}
+  {%- if m['role'] == 'system' -%}
+    {%- if m['content'] is string -%}
+      {%- set ns.sys = m['content'] | trim -%}
+    {%- else -%}
+      {%- set ns.sys = (m['content'] | selectattr('type', 'equalto', 'text') | map(attribute='text') | join(' ')) | trim -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- for m in messages -%}
+  {%- if m['role'] == 'user' -%}
+    {%- set q = namespace(img='', text='') -%}
+    {%- if m['content'] is string -%}
+      {%- if marker in m['content'] -%}{%- set q.img = marker -%}{%- endif -%}
+      {%- set q.text = m['content'] | replace(marker, '') | trim -%}
+    {%- else -%}
+      {%- for p in m['content'] -%}
+        {%- if p['type'] == 'text' -%}
+          {%- if marker in p['text'] -%}{%- set q.img = marker -%}{%- endif -%}
+          {%- set q.text = (q.text ~ ' ' ~ (p['text'] | replace(marker, ''))) | trim -%}
+        {%- else -%}
+          {%- set q.img = marker -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+    {{- q.img -}}{{- '\n\nQuestion: ' -}}{%- if ns.sys -%}{{- ns.sys ~ '\n' -}}{%- endif -%}{{- q.text -}}{{- '\n\nAnswer:' -}}
+  {%- elif m['role'] == 'assistant' -%}
+    {{- ' ' ~ (m['content'] if m['content'] is string else (m['content'] | selectattr('type', 'equalto', 'text') | map(attribute='text') | join(''))) ~ '<|endoftext|>' -}}
+  {%- endif -%}
+{%- endfor -%}

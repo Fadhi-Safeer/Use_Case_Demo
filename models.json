@@ -61,10 +61,11 @@
     "system_prefix": "",
     "stop_tokens": [
       "<|endoftext|>",
-      "</s>"
+      "</s>",
+      "\n\nQuestion:"
     ],
     "think_regex": "<think>.*?</think>",
-    "chat_template_override": null,
+    "chat_template_override": "templates/moondream2.jinja",
     "params": {
       "num_predict": 128,
       "image_size": 378

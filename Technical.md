@@ -328,6 +328,12 @@ remaining difference is that the 16 pipeline keys now exist with defaults, and `
 
 ## 12. Known issues and limits
 
+- **`moondream2` (GGUF) never worked through the chat API.** Found while testing all models through the pipeline: every request returned
+  HTTP 400 `Failed to tokenize prompt` (`/props` shows `chat_template: "vicuna"`, `/apply-template` returns the prompt `"vicuna"`;
+  text-only requests produce garbage). The GGUF's embedded template is a legacy name, not Jinja, so no image marker is emitted. Fix prepared:
+  `templates/moondream2.jinja` (`<__media__>\n\nQuestion: <system+user>\n\nAnswer:`) referenced by `chat_template_override`, plus a
+  `\n\nQuestion:` stop token. Template rendering verified with jinja2; **verified after restart**: direct requests return real answers, and the detector pipeline ran union (1.7 s, 1 call) and independent (5.5 s, 4 calls) on the 4-person photo.
+
 - `moondream2-hf` cannot run until cuBLAS initialisation works (§8.2).
 - Independent mode costs one sequential VLM call per judged box (≈ 0.5 s each with Qwen TRT); the cap of 10 bounds the worst case at
   several seconds per frame, during which the queue grows (existing unbounded-queue behaviour).
